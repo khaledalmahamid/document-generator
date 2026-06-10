@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Generator</title>
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- macOS traffic-light drag region -->
+    <div id="titlebar">
+      <span class="app-title">Document Generator</span>
+    </div>
+
+    <!-- ── Controls ──────────────────────────────────────────── -->
+    <div id="controls">
+      <div class="controls-row">
+
+        <div class="control-group filename-group">
+          <label for="filename">File Name</label>
+          <input
+            type="text"
+            id="filename"
+            placeholder="my-document"
+            spellcheck="false"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="control-group">
+          <label for="template">Template</label>
+          <select id="template">
+            <option value="generic">Generic Report</option>
+            <option value="technical" selected>Technical Report</option>
+            <option value="meeting">Meeting Notes</option>
+            <option value="audit">Audit Report</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label>Output Format</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="format" value="pdf" checked>
+              <span>PDF</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="format" value="docx">
+              <span>DOCX</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label>Page Size</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="pagesize" value="a4" checked>
+              <span>A4</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="pagesize" value="letter">
+              <span>Letter</span>
+            </label>
+          </div>
+        </div>
+
+        <button id="generate-btn" class="generate-btn">
+          <span class="btn-label">Generate Document</span>
+          <span class="btn-spinner" hidden>
+            <span class="spinner"></span> Generating…
+          </span>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- ── Workspace ─────────────────────────────────────────── -->
+    <div id="workspace">
+
+      <!-- Editor panel -->
+      <div id="editor-panel" class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Editor</span>
+          <span class="panel-meta">Markdown / HTML / Plain Text</span>
+        </div>
+        <div class="panel-body">
+          <textarea
+            id="editor"
+            spellcheck="false"
+            placeholder="Start writing here…&#10;&#10;Supports Markdown, HTML, and plain text.&#10;HTML: paste tags like &lt;h1&gt;, &lt;p&gt;, &lt;table&gt;…"
+          ></textarea>
+        </div>
+        <div class="panel-footer">
+          <span id="word-count">Words: 0</span>
+          <span id="char-count">Chars: 0</span>
+          <span id="content-type" class="content-type">Format: Markdown</span>
+        </div>
+      </div>
+
+      <!-- Drag divider -->
+      <div id="divider" title="Drag to resize"></div>
+
+      <!-- Preview panel -->
+      <div id="preview-panel" class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Preview</span>
+          <span class="panel-meta">Print Preview (Light)</span>
+        </div>
+        <div class="panel-body">
+          <div id="preview" class="preview-content"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" hidden>
+    <span id="toast-message"></span>
+  </div>
+
+  <script src="js/templates.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/preview.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

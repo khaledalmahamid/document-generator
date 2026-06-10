@@ -1,0 +1,42 @@
+{
+  "name": "document-generator",
+  "version": "1.0.0",
+  "description": "Professional local desktop app for generating PDF and DOCX documents from Markdown",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --mac",
+    "build:dir": "electron-builder --mac dir"
+  },
+  "dependencies": {
+    "marked": "^9.1.6",
+    "html-to-docx": "^1.8.0"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.local.document-generator",
+    "productName": "Document Generator",
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] }
+      ],
+      "category": "public.app-category.productivity",
+      "darkModeSupport": false,
+      "identity": null
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "node_modules/**/*",
+      "!node_modules/.cache/**/*",
+      "!node_modules/.bin/**/*"
+    ]
+  }
+}
