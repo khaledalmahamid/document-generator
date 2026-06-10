@@ -51,7 +51,7 @@ ipcMain.handle('export-pdf', async (_event, { html, filename, pageSize }) => {
   const outputPath = path.join(downloadsPath, `${safeFilename}.pdf`);
 
   const printHtml = buildPrintHTML(html, pageSize);
-  const tmpFile = path.join(os.tmpdir(), `docgen-${Date.now()}.html`);
+  const tmpFile = path.join(os.tmpdir(), `raven-pdf-${Date.now()}.html`);
 
   let printWindow;
   try {

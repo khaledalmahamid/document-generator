@@ -1,4 +1,4 @@
-# Document Generator
+# Raven PDF
 
 A professional local desktop application for generating **PDF** and **DOCX** documents from Markdown or plain text. Built with Electron — runs entirely on your machine, no internet required.
 
@@ -28,7 +28,7 @@ A professional local desktop application for generating **PDF** and **DOCX** doc
 ### Install & Run
 
 ```bash
-cd document-generator
+cd raven-pdf
 npm install
 npm start
 ```
@@ -45,7 +45,7 @@ The app will open immediately. No configuration needed.
 npm run build
 ```
 
-Output: `dist/Document Generator-1.0.0.dmg`
+Output: `dist/Raven PDF-1.0.0.dmg`
 
 Double-click the `.dmg` to install, then drag to `/Applications`.
 
@@ -56,7 +56,7 @@ Double-click the `.dmg` to install, then drag to `/Applications`.
 CSC_IDENTITY_AUTO_DISCOVERY=false npm run build:dir
 ```
 
-Output: `dist/mac-arm64/Document Generator.app` (or `mac` for Intel).
+Output: `dist/mac-arm64/Raven PDF.app` (or `mac` for Intel).
 
 Double-click the `.app` to launch immediately without installing.
 
@@ -66,6 +66,19 @@ Double-click the `.app` to launch immediately without installing.
 > # or
 > npx electron-builder --mac dmg --x64
 > ```
+
+### Install to Applications
+
+```bash
+# Apple Silicon
+cp -R "dist/mac-arm64/Raven PDF.app" /Applications/
+
+# Intel
+cp -R "dist/mac/Raven PDF.app" /Applications/
+
+# Open
+open -a "Raven PDF"
+```
 
 ### Code Signing (optional)
 
@@ -123,7 +136,7 @@ const x = 42;
 ## Project Structure
 
 ```
-document-generator/
+raven-pdf/
 ├── main.js              Electron main process — window, PDF/DOCX IPC handlers
 ├── preload.js           contextBridge — exposes marked + IPC to renderer
 ├── package.json         Dependencies and electron-builder config
