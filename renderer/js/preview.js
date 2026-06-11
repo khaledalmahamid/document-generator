@@ -6,7 +6,7 @@ class Preview {
     this.$el = document.getElementById('preview');
   }
 
-  update(text) {
+  async update(text) {
     if (!text.trim()) {
       this.$el.innerHTML =
         '<p class="preview-empty">Preview will appear here…</p>';
@@ -18,7 +18,8 @@ class Preview {
       return;
     }
     try {
-      this.$el.innerHTML = window.api.parseContent(text);
+      const html = await window.api.parseContent(text);
+      this.$el.innerHTML = html;
     } catch (err) {
       this.$el.innerHTML =
         `<p class="preview-error">Preview error: ${err.message}</p>`;

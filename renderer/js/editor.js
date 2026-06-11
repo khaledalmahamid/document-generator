@@ -42,10 +42,19 @@ class Editor {
     this.$chars.textContent = `Chars: ${text.length.toLocaleString()}`;
 
     if (this.$type && window.api?.getContentType) {
-      const type = text.trim() ? window.api.getContentType(text) : 'markdown';
-      const label = type === 'html' ? 'HTML' : 'Markdown';
-      this.$type.textContent = `Format: ${label}`;
-      this.$type.dataset.type = type;
+      const label = !text.trim() ? 'Markdown' : null;
+      if (label) {
+        this.$type.textContent = `Format: ${label}`;
+        this.$type.dataset.type = 'markdown';
+        return;
+      }
+      window.api.getContentType(text).then((type) => {
+        this.$type.textContent = `Format: ${type === 'html' ? 'HTML' : 'Markdown'}`;
+        this.$type.dataset.type = type;
+      }).catch(() => {
+        this.$type.textContent = 'Format: Markdown';
+        this.$type.dataset.type = 'markdown';
+      });
     }
   }
 }

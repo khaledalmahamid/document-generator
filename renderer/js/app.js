@@ -4,11 +4,18 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  const editor   = new Editor();
-  const preview  = new Preview();
-  const exporter = new Exporter();
+  const editor       = new Editor();
+  const findReplace  = new FindReplace(editor);
+  const fonts        = new FontManager();
+  const preview      = new Preview();
+  const exporter     = new Exporter(fonts);
 
   const $template = document.getElementById('template');
+
+  function refreshPreview(text) {
+    fonts.applyForText(text);
+    preview.update(text);
+  }
 
   // ── Live preview ──────────────────────────────────────────────
 
@@ -16,8 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let previewTimer = null;
   editor.on('change', (text) => {
     clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => preview.update(text), 80);
+    previewTimer = setTimeout(() => refreshPreview(text), 80);
   });
+
+  fonts.on('change', () => refreshPreview(editor.getValue()));
 
   // ── Template switching ────────────────────────────────────────
 
@@ -41,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Boot ──────────────────────────────────────────────────────
 
   loadTemplate($template.value);
+  refreshPreview(editor.getValue());
 });
 
 /**

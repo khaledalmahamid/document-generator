@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { getContentType, parseContent } = require('./content-parser');
 
 let mainWindow;
 
@@ -29,6 +30,62 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
   });
+
+  setupMenu(mainWindow);
+}
+
+function setupMenu(win) {
+  const isMac = process.platform === 'darwin';
+
+  const template = [
+    ...(isMac ? [{
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    }] : []),
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        {
+          label: 'Find',
+          accelerator: 'CmdOrCtrl+F',
+          click: () => win.webContents.send('menu-find'),
+        },
+        {
+          label: 'Find Next',
+          accelerator: 'CmdOrCtrl+G',
+          click: () => win.webContents.send('menu-find-next'),
+        },
+        {
+          label: 'Find Previous',
+          accelerator: 'CmdOrCtrl+Shift+G',
+          click: () => win.webContents.send('menu-find-prev'),
+        },
+        {
+          label: 'Replace',
+          accelerator: 'CmdOrCtrl+R',
+          click: () => win.webContents.send('menu-replace'),
+        },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 app.whenReady().then(() => {
@@ -43,14 +100,19 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+// ─── Content parsing ─────────────────────────────────────────────────────────
+
+ipcMain.handle('get-content-type', (_event, text) => getContentType(text));
+ipcMain.handle('parse-content', (_event, text) => parseContent(text));
+
 // ─── PDF Export ──────────────────────────────────────────────────────────────
 
-ipcMain.handle('export-pdf', async (_event, { html, filename, pageSize }) => {
+ipcMain.handle('export-pdf', async (_event, { html, filename, pageSize, typography }) => {
   const safeFilename = sanitizeFilename(filename || 'document');
   const downloadsPath = app.getPath('downloads');
   const outputPath = path.join(downloadsPath, `${safeFilename}.pdf`);
 
-  const printHtml = buildPrintHTML(html, pageSize);
+  const printHtml = buildPrintHTML(html, pageSize, typography);
   const tmpFile = path.join(os.tmpdir(), `raven-pdf-${Date.now()}.html`);
 
   let printWindow;
@@ -99,7 +161,7 @@ ipcMain.handle('export-pdf', async (_event, { html, filename, pageSize }) => {
 
 // ─── DOCX Export ─────────────────────────────────────────────────────────────
 
-ipcMain.handle('export-docx', async (_event, { html, filename, pageSize }) => {
+ipcMain.handle('export-docx', async (_event, { html, filename, pageSize, typography }) => {
   const HTMLtoDOCX = require('html-to-docx');
   const safeFilename = sanitizeFilename(filename || 'document');
   const downloadsPath = app.getPath('downloads');
@@ -118,7 +180,7 @@ ipcMain.handle('export-docx', async (_event, { html, filename, pageSize }) => {
       footer: false,
       header: false,
       pageNumber: false,
-      font: 'Calibri',
+      font: typography?.docxFont || 'Arial',
       fontSize: 22,          // half-points → 11pt body
       pageSize: page,
       margins: {
@@ -155,11 +217,21 @@ function sanitizeFilename(name) {
  * Margins are controlled by Electron's printToPDF options, not @page CSS,
  * so that typography and page breaks remain consistent across OS versions.
  */
-function buildPrintHTML(content, pageSize) {
+function buildPrintHTML(content, pageSize, typography = {}) {
   const pageSizeCSS = pageSize === 'letter' ? 'letter' : 'A4';
+  const bodyFont = typography.bodyFont
+    || "Arial, 'Helvetica Neue', Helvetica, sans-serif";
+  const monoFont = typography.monoFont
+    || "Arial, Menlo, Consolas, 'SF Mono', monospace";
+  const rtl = Boolean(typography.rtl);
+  const lang = typography.lang || (rtl ? 'ar' : 'en');
+  const dir = rtl ? 'rtl' : 'ltr';
+  const textAlign = rtl ? 'right' : 'left';
+  const listPad = rtl ? 'padding-right: 22pt; padding-left: 0;' : 'padding-left: 22pt; padding-right: 0;';
+  const thAlign = rtl ? 'right' : 'left';
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}" dir="${dir}">
 <head>
 <meta charset="UTF-8">
 <style>
@@ -168,52 +240,60 @@ function buildPrintHTML(content, pageSize) {
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
-  font-family: Georgia, 'Times New Roman', Times, serif;
-  font-size: 12pt;
-  line-height: 1.7;
-  color: #000;
+  font-family: ${bodyFont};
+  font-size: 11pt;
+  line-height: 1.55;
+  color: #1a1a1a;
   background: #fff;
   margin: 0;
   padding: 0;
+  direction: ${dir};
+  text-align: ${textAlign};
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Helvetica Neue', Arial, Helvetica, sans-serif;
+  font-family: ${bodyFont};
   font-weight: 700;
   color: #000;
+  line-height: 1.3;
   page-break-after: avoid;
 }
 
-h1 { font-size: 22pt; margin: 0 0 14pt; padding-bottom: 6pt; border-bottom: 2.5px solid #000; }
-h2 { font-size: 16pt; margin: 22pt 0 10pt; padding-bottom: 4pt; border-bottom: 1px solid #555; }
-h3 { font-size: 13pt; margin: 18pt 0 8pt; }
+h1 { font-size: 20pt; margin: 0 0 14pt; padding-bottom: 6pt; border-bottom: 2px solid #000; }
+h2 { font-size: 14pt; margin: 20pt 0 8pt; padding-bottom: 4pt; border-bottom: 1px solid #ccc; }
+h3 { font-size: 12pt; margin: 16pt 0 6pt; }
 h4, h5, h6 { font-size: 11pt; margin: 14pt 0 6pt; }
 
 p { margin: 0 0 10pt; }
 
-ul, ol { margin: 0 0 10pt; padding-left: 22pt; }
+ul, ol { margin: 0 0 10pt; ${listPad} }
 li { margin-bottom: 4pt; line-height: 1.65; }
 li > ul, li > ol { margin-top: 3pt; margin-bottom: 3pt; }
 
 code {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 10pt;
-  background: #f4f4f4;
+  font-family: ${monoFont};
+  font-size: 9.5pt;
+  background: #f5f5f5;
   padding: 1pt 3pt;
   border-radius: 2pt;
+  direction: ltr;
+  unicode-bidi: embed;
 }
 
 pre {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 10pt;
-  background: #f5f5f5;
-  border: 1px solid #ccc;
-  border-left: 4px solid #000;
+  font-family: ${monoFont};
+  font-size: 9.5pt;
+  line-height: 1.5;
+  background: #f7f7f7;
+  border: 1px solid #e0e0e0;
+  ${rtl ? 'border-right: 3px solid #333;' : 'border-left: 3px solid #333;'}
   padding: 10pt 12pt;
   margin: 0 0 12pt;
   white-space: pre-wrap;
   word-break: break-word;
   page-break-inside: avoid;
+  direction: ltr;
+  text-align: left;
 }
 pre code { background: none; padding: 0; }
 
@@ -230,14 +310,13 @@ th {
   border: 1px solid #888;
   padding: 5pt 8pt;
   font-weight: 700;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-  text-align: left;
+  text-align: ${thAlign};
 }
 td { border: 1px solid #aaa; padding: 5pt 8pt; vertical-align: top; }
 tr:nth-child(even) td { background: #fafafa; }
 
 blockquote {
-  border-left: 4px solid #888;
+  ${rtl ? 'border-right: 4px solid #888; border-left: none;' : 'border-left: 4px solid #888; border-right: none;'}
   margin: 10pt 0;
   padding: 5pt 12pt;
   color: #444;

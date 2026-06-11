@@ -39,6 +39,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "content-parser.js",
       "renderer/**/*",
       "node_modules/**/*",
       "!node_modules/.cache/**/*",

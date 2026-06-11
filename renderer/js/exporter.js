@@ -3,18 +3,20 @@
  * and manages button loading state + toast notifications.
  */
 class Exporter {
-  constructor() {
+  constructor(fonts) {
+    this.fonts    = fonts;
     this.$btn     = document.getElementById('generate-btn');
     this.$label   = this.$btn.querySelector('.btn-label');
     this.$spinner = this.$btn.querySelector('.btn-spinner');
   }
 
   /** Read current values from the controls bar. */
-  getSettings() {
+  getSettings(markdownText) {
     return {
-      filename : (document.getElementById('filename').value.trim() || 'document'),
-      format   : document.querySelector('input[name="format"]:checked').value,
-      pageSize : document.querySelector('input[name="pagesize"]:checked').value,
+      filename   : (document.getElementById('filename').value.trim() || 'document'),
+      format     : document.querySelector('input[name="format"]:checked').value,
+      pageSize   : document.querySelector('input[name="pagesize"]:checked').value,
+      typography : this.fonts.getTypographyForExport(markdownText),
     };
   }
 
@@ -33,10 +35,10 @@ class Exporter {
       return;
     }
 
-    const { filename, format, pageSize } = this.getSettings();
+    const { filename, format, pageSize, typography } = this.getSettings(markdownText);
     let html;
     try {
-      html = window.api.parseContent(markdownText);
+      html = await window.api.parseContent(markdownText);
     } catch (err) {
       showToast(`Could not parse content: ${err.message}`, 'error');
       return;
@@ -46,8 +48,8 @@ class Exporter {
 
     try {
       const result = format === 'pdf'
-        ? await window.api.exportPDF({ html, filename, pageSize })
-        : await window.api.exportDOCX({ html, filename, pageSize });
+        ? await window.api.exportPDF({ html, filename, pageSize, typography })
+        : await window.api.exportDOCX({ html, filename, pageSize, typography });
 
       if (result.success) {
         showToast(`${format.toUpperCase()} saved to Downloads.`);
