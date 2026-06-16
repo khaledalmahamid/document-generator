@@ -308,5 +308,45 @@ Summarize the overall audit conclusion, residual risk posture, and required foll
 *This audit was conducted in accordance with applicable professional standards.*
 *Confidential — For intended recipients only.*
 `,
+
+    // ── Vendor CR (Bank of Jordan) ───────────────────────────────
+    'vendor-cr': defaultVendorCrMarkdown(today),
   };
 })();
+
+function defaultVendorCrMarkdown(today) {
+  return `---
+template: vendor-cr
+projectName: Bank of Jordan — [Project Name]
+changeName: [Change Title]
+changeNumber: CR-001
+requestedBy: [Your Name]
+contact: [Email / Phone]
+requestDate: ${today}
+descriptionOfChange: |
+  Describe the requested change, business reason, and expected outcome.
+resourceName: [Team / Resource Name]
+dateRequested: ${today}
+completionDate: [Target Date]
+overallManDays: [Number]
+breakdownLine1: Analysis — [X] man days
+breakdownLine2: Development — [X] man days
+breakdownLine3: Testing — [X] man days
+breakdownLine4:
+breakdownLine5:
+breakdownLine6:
+breakdownLine7:
+impactComments:
+decision: 1. Accepted
+signoffComments:
+tsmeSignature:
+tsmeDate:
+bojSignature:
+bojDate:
+---
+
+<!-- Edit the fields above (between --- lines), then Generate Document.
+     DOCX export fills the original Vendor CR Word template.
+     PDF export uses the preview layout. -->
+`;
+}

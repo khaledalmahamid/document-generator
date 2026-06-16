@@ -8,12 +8,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const findReplace  = new FindReplace(editor);
   const fonts        = new FontManager();
   const preview      = new Preview();
-  const exporter     = new Exporter(fonts);
+  const exporter     = new Exporter(fonts, () => $template.value);
 
   const $template = document.getElementById('template');
+  const $filename = document.getElementById('filename');
 
   function refreshPreview(text) {
     fonts.applyForText(text);
+    preview.setTemplateId($template.value);
     preview.update(text);
   }
 
@@ -33,6 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function loadTemplate(name) {
     const content = TEMPLATES[name];
     if (content) editor.setValue(content);
+    if (name === 'vendor-cr') {
+      $filename.value = 'vendor-cr';
+    }
   }
 
   $template.addEventListener('change', (e) => loadTemplate(e.target.value));

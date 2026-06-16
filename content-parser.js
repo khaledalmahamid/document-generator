@@ -1,4 +1,5 @@
 const { marked } = require('marked');
+const { isVendorCrContent, renderVendorCrHtml } = require('./vendor-cr-data');
 
 marked.use({
   gfm: true,
@@ -32,8 +33,11 @@ function getContentType(text) {
   return isHTML(text) ? 'html' : 'markdown';
 }
 
-function parseContent(text) {
+function parseContent(text, templateId) {
   const input = text || '';
+  if (templateId === 'vendor-cr' || isVendorCrContent(input)) {
+    return renderVendorCrHtml(input);
+  }
   if (isHTML(input)) return extractHTMLBody(input);
   return marked.parse(input);
 }

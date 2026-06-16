@@ -3,8 +3,9 @@
  * and manages button loading state + toast notifications.
  */
 class Exporter {
-  constructor(fonts) {
-    this.fonts    = fonts;
+  constructor(fonts, getTemplateId) {
+    this.fonts          = fonts;
+    this.getTemplateId  = getTemplateId;
     this.$btn     = document.getElementById('generate-btn');
     this.$label   = this.$btn.querySelector('.btn-label');
     this.$spinner = this.$btn.querySelector('.btn-spinner');
@@ -35,10 +36,11 @@ class Exporter {
       return;
     }
 
+    const templateId = this.getTemplateId();
     const { filename, format, pageSize, typography } = this.getSettings(markdownText);
     let html;
     try {
-      html = await window.api.parseContent(markdownText);
+      html = await window.api.parseContent(markdownText, templateId);
     } catch (err) {
       showToast(`Could not parse content: ${err.message}`, 'error');
       return;
@@ -47,9 +49,10 @@ class Exporter {
     this._setLoading(true);
 
     try {
+      const payload = { html, filename, pageSize, typography, templateId, rawText: markdownText };
       const result = format === 'pdf'
-        ? await window.api.exportPDF({ html, filename, pageSize, typography })
-        : await window.api.exportDOCX({ html, filename, pageSize, typography });
+        ? await window.api.exportPDF(payload)
+        : await window.api.exportDOCX(payload);
 
       if (result.success) {
         showToast(`${format.toUpperCase()} saved to Downloads.`);

@@ -5,8 +5,8 @@ contextBridge.exposeInMainWorld('api', {
     return ipcRenderer.invoke('get-content-type', text);
   },
 
-  parseContent(text) {
-    return ipcRenderer.invoke('parse-content', text);
+  parseContent(text, templateId) {
+    return ipcRenderer.invoke('parse-content', { text, templateId });
   },
 
   onMenuAction(callback) {

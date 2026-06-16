@@ -4,6 +4,11 @@
 class Preview {
   constructor() {
     this.$el = document.getElementById('preview');
+    this.templateId = 'technical';
+  }
+
+  setTemplateId(id) {
+    this.templateId = id;
   }
 
   async update(text) {
@@ -18,7 +23,7 @@ class Preview {
       return;
     }
     try {
-      const html = await window.api.parseContent(text);
+      const html = await window.api.parseContent(text, this.templateId);
       this.$el.innerHTML = html;
     } catch (err) {
       this.$el.innerHTML =

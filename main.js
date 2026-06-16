@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { getContentType, parseContent } = require('./content-parser');
+const { fillVendorCrDocx } = require('./vendor-cr-filler');
 
 let mainWindow;
 
@@ -103,7 +104,12 @@ app.on('window-all-closed', () => {
 // ─── Content parsing ─────────────────────────────────────────────────────────
 
 ipcMain.handle('get-content-type', (_event, text) => getContentType(text));
-ipcMain.handle('parse-content', (_event, text) => parseContent(text));
+ipcMain.handle('parse-content', (_event, { text, templateId } = {}) => {
+  if (typeof text === 'string') {
+    return parseContent(text, templateId);
+  }
+  return parseContent(text?.text, text?.templateId);
+});
 
 // ─── PDF Export ──────────────────────────────────────────────────────────────
 
@@ -161,11 +167,23 @@ ipcMain.handle('export-pdf', async (_event, { html, filename, pageSize, typograp
 
 // ─── DOCX Export ─────────────────────────────────────────────────────────────
 
-ipcMain.handle('export-docx', async (_event, { html, filename, pageSize, typography }) => {
-  const HTMLtoDOCX = require('html-to-docx');
+ipcMain.handle('export-docx', async (_event, { html, filename, pageSize, typography, templateId, rawText }) => {
   const safeFilename = sanitizeFilename(filename || 'document');
   const downloadsPath = app.getPath('downloads');
   const outputPath = path.join(downloadsPath, `${safeFilename}.docx`);
+
+  if (templateId === 'vendor-cr') {
+    try {
+      const docBuffer = fillVendorCrDocx(rawText || '');
+      fs.writeFileSync(outputPath, docBuffer);
+      shell.openPath(outputPath);
+      return { success: true, path: outputPath };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+
+  const HTMLtoDOCX = require('html-to-docx');
 
   // Twips (1 inch = 1440 twips, 1mm ≈ 56.7 twips)
   const pageSizes = {
@@ -328,6 +346,26 @@ a { color: #000; text-decoration: underline; }
 strong { font-weight: 700; }
 em { font-style: italic; }
 img { max-width: 100%; height: auto; page-break-inside: avoid; }
+
+.vendor-cr-form { margin: 0; }
+.vendor-cr-form .cr-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 14pt;
+  page-break-inside: avoid;
+}
+.vendor-cr-form .cr-table th,
+.vendor-cr-form .cr-table td {
+  border: 1px solid #000;
+  padding: 6pt 8pt;
+  vertical-align: top;
+  text-align: ${textAlign};
+}
+.vendor-cr-form .cr-table th {
+  background: #f0f0f0;
+  font-weight: 700;
+  text-align: center;
+}
 </style>
 </head>
 <body>${content}</body>
