@@ -20,4 +20,4 @@
 - [x] Installed UI checked for template save/load/delete, preset save/apply/delete, New Document, and styled HTML DOCX warning
 - [x] Signing and notarization path documented and ready for Apple credentials
 - [ ] Developer ID signing and Apple notarization verified (requires Apple credentials in GitHub Actions)
-- [ ] Release tag pushed and repository clean
+- [x] Release tag `v1.1.0` pushed; GitHub Actions release workflow is available for tag builds and manual reruns
