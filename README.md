@@ -13,13 +13,16 @@ Document Studio is a macOS desktop app for creating PDF and DOCX documents from 
 - Find and replace with next/previous navigation, case sensitivity, whole-word matching, and replacement counts
 - Local image insertion and local font selection
 - Save and reopen `.dstudio` project files with document content, settings, and embedded local assets
+- Local autosave recovery, a New Document action, and a recent projects list
+- User-created reusable templates and saved export presets
+- Batch export of up to 25 local Markdown, HTML, or text files
 - Automatic Arabic and Latin font selection, with manual font presets
 - Existing export files are kept; a numeric suffix is added when a filename already exists
 
 ## Requirements
 
 - macOS 12 or later
-- Node.js 18 or later
+- Node.js 22.12 or later
 - npm 9 or later
 
 ## Run from source
@@ -68,7 +71,10 @@ open -a "Document Studio"
 3. Use **Page setup** to select margins and optional header/footer/page numbers. Place the cursor in the editor before inserting a page break.
 4. Use **Brand theme** to save one theme for Markdown previews and exports. The theme can include a company name, accent color, and logo.
 5. Use **Insert image** or **Use local font** to add an image or font from your Mac. These assets are embedded in a saved `.dstudio` project.
-6. Review the preview and choose **Generate Document**. The resulting PDF or DOCX is saved to `~/Downloads` and opened automatically.
+6. Drafts autosave locally. Use **Recent projects** to reopen saved projects; **New document** clears the recoverable draft after confirmation.
+7. Use **My templates** to save, load, or delete custom starter content. Use **Export presets** to save and reuse page, output, font, and brand settings.
+8. Use **Batch export** to select up to 25 `.md`, `.markdown`, `.txt`, `.html`, or `.htm` files. Current output settings apply to each file.
+9. Review the preview and choose **Generate Document**. The resulting PDF or DOCX is saved to `~/Downloads` and opened automatically.
 
 The Vendor CR template uses the included Word form for DOCX output. Its PDF output uses the app's preview layout.
 
@@ -82,21 +88,38 @@ Open **Find** with `⌘F` or **Find and replace** with `⌘R`. Press `Enter` in 
 
 Local fonts are used by the preview and PDF renderer. DOCX stores the selected font family name; the font itself is not embedded in the Word file, so recipients may need that font installed.
 
+HTML preview and PDF export use Chromium's browser rendering, including supported document CSS. DOCX conversion supports a smaller CSS subset. When styled HTML is selected for DOCX, the app shows a reminder to review the result.
+
 ## Project documentation
 
 - [Feature checklist](FEATURES_CHECKLIST.md) records the implemented features and UI verification.
 - [Architecture and contribution notes](docs/ARCHITECTURE.md) describes the app layers, IPC boundary, and source modules.
+- [MIT License](LICENSE) covers the application source and project-authored assets. The included `templates/vendor-cr.docx` form is excluded from this license; this repository does not grant rights to reuse that document.
+
+## Development and releases
+
+```sh
+npm ci
+npm run check
+npm test
+npm run build:dir
+```
+
+GitHub Actions runs syntax checks, unit tests, and an unpacked macOS build on pushes and pull requests. Pushing a `v*` tag builds macOS DMGs and creates a GitHub release. To sign and notarize release DMGs, configure GitHub Actions secrets for a Developer ID certificate and Apple notarization credentials. Without those secrets, the release workflow can still build unsigned DMGs; macOS may require manual approval at first launch.
 
 ## Project layout
 
 ```text
 main.js                  Electron window, IPC handlers, and exports
+main-utils.js            Shared project, theme, and export validation helpers
 preload.js               Allow-listed renderer-to-main API
 content-parser.js        Markdown, HTML, and plain-text parsing
 vendor-cr-data.js        Vendor CR data parsing and preview HTML
 vendor-cr-filler.js      Vendor CR DOCX form filling
 templates/               Included DOCX template
 renderer/                Application UI and renderer components
+test/                    Node.js unit tests
+scripts/                 Local source verification scripts
 build/                   App icon assets and icon generator
 docs/                    Architecture and contributor documentation
 ```

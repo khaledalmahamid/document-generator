@@ -95,13 +95,22 @@
         </button>
 
       </div>
+      <div class="workspace-actions" aria-label="Document actions">
+        <button type="button" id="new-document-btn" class="secondary-btn">New document</button>
+        <button type="button" id="recent-projects-btn" class="secondary-btn">Recent projects</button>
+        <button type="button" id="custom-templates-btn" class="secondary-btn">My templates</button>
+        <button type="button" id="export-presets-btn" class="secondary-btn">Export presets</button>
+        <button type="button" id="batch-export-btn" class="secondary-btn">Batch export</button>
+        <span id="autosave-status" role="status" aria-live="polite">Autosave ready</span>
+      </div>
+      <p id="html-docx-warning" class="export-warning" role="status" aria-live="polite" hidden>DOCX supports a limited CSS subset. PDF preserves browser-supported HTML styles more closely; review DOCX output before sharing.</p>
     </div>
 
     <!-- ── Workspace ─────────────────────────────────────────── -->
-    <div id="workspace">
+    <main id="workspace" aria-label="Document workspace">
 
       <!-- Editor panel -->
-      <div id="editor-panel" class="panel">
+      <section id="editor-panel" class="panel" role="region" aria-label="Document editor">
         <div class="panel-header">
           <div class="panel-heading">
             <span class="panel-title">Editor</span>
@@ -162,8 +171,9 @@
 
         <div class="panel-body">
           <div id="find-highlight" aria-hidden="true"></div>
-          <textarea
+            <textarea
             id="editor"
+            aria-label="Document content in Markdown, HTML, or plain text"
             spellcheck="false"
             placeholder="Start writing here…&#10;&#10;Supports Markdown, HTML, and plain text.&#10;HTML: paste tags like &lt;h1&gt;, &lt;p&gt;, &lt;table&gt;…"
           ></textarea>
@@ -173,13 +183,13 @@
           <span id="char-count">Chars: 0</span>
           <span id="content-type" class="content-type">Format: Markdown</span>
         </div>
-      </div>
+      </section>
 
       <!-- Drag divider -->
       <div id="divider" title="Drag to resize"></div>
 
       <!-- Preview panel -->
-      <div id="preview-panel" class="panel">
+      <section id="preview-panel" class="panel" role="region" aria-label="Document preview">
         <div class="panel-header">
           <span class="panel-title">Preview</span>
           <span class="panel-meta">Print Preview (Light)</span>
@@ -187,15 +197,15 @@
         <div class="panel-body">
           <div id="preview" class="preview-content"></div>
         </div>
-      </div>
+      </section>
 
-    </div>
+    </main>
 
   </div>
 
-  <dialog id="page-settings-dialog" class="settings-dialog">
+  <dialog id="page-settings-dialog" class="settings-dialog" aria-labelledby="page-settings-heading">
     <form method="dialog" class="settings-form">
-      <div class="dialog-heading"><h2>Page setup</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <div class="dialog-heading"><h2 id="page-settings-heading">Page setup</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
       <label>Margins
         <select id="page-margins">
           <option value="narrow">Narrow · 0.5 in</option>
@@ -213,9 +223,9 @@
     </form>
   </dialog>
 
-  <dialog id="theme-dialog" class="settings-dialog">
+  <dialog id="theme-dialog" class="settings-dialog" aria-labelledby="theme-heading">
     <form method="dialog" class="settings-form">
-      <div class="dialog-heading"><h2>Reusable brand theme</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <div class="dialog-heading"><h2 id="theme-heading">Reusable brand theme</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
       <p class="dialog-hint">One saved theme is reused in Markdown previews and exports.</p>
       <label>Theme name<input type="text" id="theme-name" value="My Brand"></label>
       <label>Company name<input type="text" id="brand-name" placeholder="Shown above Markdown documents"></label>
@@ -225,12 +235,42 @@
     </form>
   </dialog>
 
+  <dialog id="recent-projects-dialog" class="settings-dialog" aria-labelledby="recent-projects-heading">
+    <form method="dialog" class="settings-form">
+      <div class="dialog-heading"><h2 id="recent-projects-heading">Recent projects</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <p class="dialog-hint">Projects stay on this Mac. Missing files are removed from this list.</p>
+      <div id="recent-project-list" class="saved-item-list" aria-live="polite"></div>
+      <div class="dialog-actions"><button value="default" class="secondary-btn">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="templates-dialog" class="settings-dialog" aria-labelledby="templates-heading">
+    <form method="dialog" class="settings-form">
+      <div class="dialog-heading"><h2 id="templates-heading">My templates</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <label>Saved template<select id="custom-template-list"></select></label>
+      <label>Template name<input id="custom-template-name" type="text" maxlength="80" placeholder="My proposal template"></label>
+      <p class="dialog-hint">Save the current editor contents as a reusable local template.</p>
+      <div class="dialog-actions"><button type="button" id="load-custom-template-btn" class="secondary-btn">Load selected</button><button type="button" id="save-custom-template-btn" class="primary-btn">Save current</button><button type="button" id="delete-custom-template-btn" class="secondary-btn">Delete</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="presets-dialog" class="settings-dialog" aria-labelledby="presets-heading">
+    <form method="dialog" class="settings-form">
+      <div class="dialog-heading"><h2 id="presets-heading">Export presets</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <label>Saved preset<select id="export-preset-list"></select></label>
+      <label>Preset name<input id="export-preset-name" type="text" maxlength="80" placeholder="Client report · PDF"></label>
+      <p class="dialog-hint">A preset stores output format, page size, margins, headers, font, and brand theme. Choose a preset above to update or delete it.</p>
+      <div class="dialog-actions"><button type="button" id="apply-export-preset-btn" class="secondary-btn">Apply selected</button><button type="button" id="save-export-preset-btn" class="primary-btn">Save current</button><button type="button" id="delete-export-preset-btn" class="secondary-btn">Delete</button></div>
+    </form>
+  </dialog>
+
   <!-- Toast notification -->
-  <div id="toast" class="toast" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toast-message"></span>
   </div>
 
   <script src="js/templates.js"></script>
+  <script src="js/search-utils.js"></script>
   <script src="js/fonts.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/find-replace.js"></script>

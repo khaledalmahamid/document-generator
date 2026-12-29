@@ -140,18 +140,20 @@ class FindReplace {
 
     const replacement = this.$replace.value;
     const text = this.editor.getValue();
-    const re = this._makeRegex(query);
-    const count = (text.match(re) || []).length;
+    const result = SearchUtils.replaceAll(text, query, replacement, {
+      matchCase: this.matchCase,
+      wholeWord: this.wholeWord,
+    });
 
-    if (!count) {
+    if (!result.count) {
       this._refreshMatches();
       return;
     }
 
-    this.editor.setValue(text.replace(re, replacement));
+    this.editor.setValue(result.text);
     this._refreshMatches();
     this.editor.$el.focus();
-    showToast(`${count} replacement${count === 1 ? '' : 's'} made.`);
+    showToast(`${result.count} replacement${result.count === 1 ? '' : 's'} made.`);
   }
 
   /** Attach control, editor, menu, and keyboard event handlers. */
@@ -278,14 +280,8 @@ class FindReplace {
       return;
     }
 
-    const re = this._makeRegex(query);
-    let match;
-    while ((match = re.exec(text)) !== null) {
-      this._matches.push({ start: match.index, end: match.index + match[0].length });
-      if (match[0].length === 0) {
-        re.lastIndex += 1;
-      }
-    }
+    this._matches = SearchUtils.findMatches(text, this._makeRegex(query))
+      .map(({ start, end }) => ({ start, end }));
 
     if (!this._matches.length) {
       this.$matchCount.textContent = 'No matches';
@@ -392,15 +388,11 @@ class FindReplace {
 
   /** Escape a user query so it is treated as literal text in a regular expression. */
   _escapeRegex(str) {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return SearchUtils.escapeRegex(str);
   }
 
   /** Build a Unicode-aware matcher using the current case and whole-word options. */
   _makeRegex(query) {
-    const escaped = this._escapeRegex(query);
-    const pattern = this.wholeWord
-      ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`
-      : escaped;
-    return new RegExp(pattern, this.matchCase ? 'gu' : 'giu');
+    return SearchUtils.makeRegex(query, { matchCase: this.matchCase, wholeWord: this.wholeWord });
   }
 }

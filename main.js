@@ -2,9 +2,11 @@ const { app, BrowserWindow, ipcMain, shell, Menu, dialog } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { getContentType, parseContent } = require('./content-parser');
 const { fillVendorCrDocx } = require('./vendor-cr-filler');
+const { sanitizeFilename, normalizePageMargins, escapeHtml, normalizeTheme } = require('./main-utils');
 
 let mainWindow;
 
@@ -101,6 +103,8 @@ function setupMenu(win) {
     {
       label: 'File',
       submenu: [
+        { label: 'New Document', accelerator: 'CmdOrCtrl+N', click: () => win.webContents.send('menu-new') },
+        { type: 'separator' },
         { label: 'Open Document…', accelerator: 'CmdOrCtrl+O', click: () => win.webContents.send('menu-open') },
         { label: 'Save Document', accelerator: 'CmdOrCtrl+S', click: () => win.webContents.send('menu-save') },
       ],
@@ -128,10 +132,8 @@ ipcMain.handle('open-project', async (event) => {
   });
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
   try {
-    const project = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'));
-    if (project?.format !== 'document-studio' || typeof project.content !== 'string') {
-      throw new Error('This file is not a valid Document Studio project.');
-    }
+    const project = readProjectFile(result.filePaths[0]);
+    rememberRecentProject(result.filePaths[0]);
     return { canceled: false, path: result.filePaths[0], project };
   } catch (error) {
     return { canceled: false, error: error.message };
@@ -158,9 +160,134 @@ ipcMain.handle('save-project', async (event, payload = {}) => {
   if (path.extname(filePath).toLowerCase() !== '.dstudio') filePath += '.dstudio';
   try {
     fs.writeFileSync(filePath, JSON.stringify(project, null, 2), { mode: 0o600 });
+    rememberRecentProject(filePath);
     return { success: true, path: filePath };
   } catch (error) {
     return { success: false, error: error.message };
+  }
+});
+
+/** Return metadata for recently opened projects that still exist on disk. */
+ipcMain.handle('list-recent-projects', (event) => {
+  if (!isTrustedMainFrame(event)) return [];
+  const saved = readJsonFile(userDataFile('recent-projects.json'), []);
+  const projects = Array.isArray(saved) ? saved : [];
+  const valid = projects.filter(item => typeof item?.path === 'string' && fs.existsSync(item.path)).slice(0, 12);
+  writeJsonFile(userDataFile('recent-projects.json'), valid);
+  return valid.map(item => ({ path: item.path, name: item.name || path.basename(item.path, '.dstudio'), modifiedAt: item.modifiedAt || '' }));
+});
+
+/** Open a recent project after revalidating its path and project contents. */
+ipcMain.handle('open-recent-project', (event, filePath) => {
+  if (!isTrustedMainFrame(event) || typeof filePath !== 'string') return { canceled: true };
+  try {
+    const stored = readJsonFile(userDataFile('recent-projects.json'), []);
+    const recent = Array.isArray(stored) ? stored : [];
+    if (!recent.some(item => item.path === filePath) || !fs.existsSync(filePath)) {
+      throw new Error('This recent project is no longer available.');
+    }
+    const project = readProjectFile(filePath);
+    rememberRecentProject(filePath);
+    return { canceled: false, path: filePath, project };
+  } catch (error) {
+    return { canceled: false, error: error.message };
+  }
+});
+
+/** Save a private autosave snapshot without prompting for a project path. */
+ipcMain.handle('save-draft', (event, project) => {
+  if (!isTrustedMainFrame(event) || !isProjectData(project)) return { success: false };
+  return writeJsonFile(userDataFile('autosave-draft.json'), { savedAt: new Date().toISOString(), project });
+});
+
+/** Load the last valid autosave snapshot, if one exists. */
+ipcMain.handle('load-draft', (event) => {
+  if (!isTrustedMainFrame(event)) return null;
+  const draft = readJsonFile(userDataFile('autosave-draft.json'), null);
+  return draft && isProjectData(draft.project) ? draft : null;
+});
+
+/** Remove the current autosave snapshot after the user starts a new document. */
+ipcMain.handle('clear-draft', (event) => {
+  if (!isTrustedMainFrame(event)) return { success: false };
+  try { fs.rmSync(userDataFile('autosave-draft.json'), { force: true }); return { success: true }; }
+  catch (error) { return { success: false, error: error.message }; }
+});
+
+/** Return validated custom templates saved in this user's app data. */
+ipcMain.handle('list-custom-templates', (event) => {
+  if (!isTrustedMainFrame(event)) return [];
+  const saved = readJsonFile(userDataFile('custom-templates.json'), []);
+  return (Array.isArray(saved) ? saved : []).filter(isCustomTemplate);
+});
+
+/** Create or update one reusable template, with local size and count limits. */
+ipcMain.handle('save-custom-template', (event, template = {}) => {
+  if (!isTrustedMainFrame(event) || !isCustomTemplate(template)) return { success: false, error: 'Template data is invalid.' };
+  const stored = readJsonFile(userDataFile('custom-templates.json'), []);
+  const templates = (Array.isArray(stored) ? stored : []).filter(isCustomTemplate);
+  const existingIndex = templates.findIndex(item => item.id === template.id);
+  if (existingIndex < 0 && templates.length >= 50) return { success: false, error: 'You can save up to 50 custom templates.' };
+  const saved = { id: template.id || crypto.randomUUID(), name: template.name.trim().slice(0, 80), content: template.content };
+  if (existingIndex < 0) templates.push(saved);
+  else templates[existingIndex] = saved;
+  return writeJsonFile(userDataFile('custom-templates.json'), templates, { template: saved });
+});
+
+/** Delete a custom template by its opaque local id. */
+ipcMain.handle('delete-custom-template', (event, id) => {
+  if (!isTrustedMainFrame(event) || typeof id !== 'string') return { success: false };
+  const stored = readJsonFile(userDataFile('custom-templates.json'), []);
+  const templates = (Array.isArray(stored) ? stored : []).filter(isCustomTemplate).filter(item => item.id !== id);
+  return writeJsonFile(userDataFile('custom-templates.json'), templates);
+});
+
+/** Return validated export presets saved in this user's app data. */
+ipcMain.handle('list-export-presets', (event) => {
+  if (!isTrustedMainFrame(event)) return [];
+  const saved = readJsonFile(userDataFile('export-presets.json'), []);
+  return (Array.isArray(saved) ? saved : []).filter(isExportPreset);
+});
+
+/** Create or update an export preset with its named settings snapshot. */
+ipcMain.handle('save-export-preset', (event, preset = {}) => {
+  if (!isTrustedMainFrame(event) || !isExportPreset(preset)) return { success: false, error: 'Preset data is invalid.' };
+  const stored = readJsonFile(userDataFile('export-presets.json'), []);
+  const presets = (Array.isArray(stored) ? stored : []).filter(isExportPreset);
+  const existingIndex = presets.findIndex(item => item.id === preset.id);
+  if (existingIndex < 0 && presets.length >= 50) return { success: false, error: 'You can save up to 50 export presets.' };
+  const saved = { id: preset.id || crypto.randomUUID(), name: preset.name.trim().slice(0, 80), settings: preset.settings };
+  if (existingIndex < 0) presets.push(saved);
+  else presets[existingIndex] = saved;
+  return writeJsonFile(userDataFile('export-presets.json'), presets, { preset: saved });
+});
+
+/** Delete an export preset by its opaque local id. */
+ipcMain.handle('delete-export-preset', (event, id) => {
+  if (!isTrustedMainFrame(event) || typeof id !== 'string') return { success: false };
+  const stored = readJsonFile(userDataFile('export-presets.json'), []);
+  const presets = (Array.isArray(stored) ? stored : []).filter(isExportPreset).filter(item => item.id !== id);
+  return writeJsonFile(userDataFile('export-presets.json'), presets);
+});
+
+/** Read a bounded selection of supported source files for sequential batch export. */
+ipcMain.handle('choose-batch-files', async (event) => {
+  if (!isTrustedMainFrame(event)) return { canceled: true };
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose Documents to Export',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Documents', extensions: ['md', 'markdown', 'txt', 'html', 'htm'] }],
+  });
+  if (result.canceled) return { canceled: true };
+  if (result.filePaths.length > 25) return { canceled: false, error: 'Choose 25 files or fewer per batch.' };
+  try {
+    const files = result.filePaths.map(filePath => {
+      if (fs.statSync(filePath).size > 5 * 1024 * 1024) throw new Error(`${path.basename(filePath)} is larger than 5 MB.`);
+      return { filename: path.basename(filePath, path.extname(filePath)), content: fs.readFileSync(filePath, 'utf8') };
+    });
+    return { canceled: false, files };
+  } catch (error) {
+    return { canceled: false, error: error.message };
   }
 });
 
@@ -366,19 +493,72 @@ ipcMain.handle('export-docx', async (event, payload = {}) => {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Resolve a settings filename inside Electron's per-user application directory. */
+function userDataFile(filename) {
+  return path.join(app.getPath('userData'), filename);
+}
+
+/** Read JSON safely and use a caller-provided fallback for missing or corrupt data. */
+function readJsonFile(filePath, fallback) {
+  try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); }
+  catch (_) { return fallback; }
+}
+
+/** Persist JSON atomically with user-only file permissions. */
+function writeJsonFile(filePath, value, resultFields = {}) {
+  let temporaryPath;
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    temporaryPath = `${filePath}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temporaryPath, JSON.stringify(value, null, 2), { mode: 0o600 });
+    fs.renameSync(temporaryPath, filePath);
+    return { success: true, ...resultFields };
+  } catch (error) {
+    if (temporaryPath) fs.rmSync(temporaryPath, { force: true });
+    return { success: false, error: error.message };
+  }
+}
+
+/** Validate the common content and settings shape shared by saved projects and drafts. */
+function isProjectData(project) {
+  return Boolean(project && project.format === 'document-studio' && typeof project.content === 'string');
+}
+
+/** Read and validate a project file selected through Open or the recent list. */
+function readProjectFile(filePath) {
+  const project = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (!isProjectData(project)) throw new Error('This file is not a valid Document Studio project.');
+  return project;
+}
+
+/** Remember a project path for the recent list, keeping only the latest 12. */
+function rememberRecentProject(filePath) {
+  const project = readProjectFile(filePath);
+  const stored = readJsonFile(userDataFile('recent-projects.json'), []);
+  const recent = (Array.isArray(stored) ? stored : [])
+    .filter(item => item?.path !== filePath && typeof item?.path === 'string');
+  recent.unshift({ path: filePath, name: project.filename || path.basename(filePath, path.extname(filePath)), modifiedAt: new Date().toISOString() });
+  writeJsonFile(userDataFile('recent-projects.json'), recent.slice(0, 12));
+}
+
+/** Validate a user template and its editable name/content limits. */
+function isCustomTemplate(template) {
+  return Boolean(template && typeof template.name === 'string' && template.name.trim()
+    && typeof template.content === 'string' && Buffer.byteLength(template.content, 'utf8') <= 20 * 1024 * 1024
+    && (template.id === undefined || typeof template.id === 'string'));
+}
+
+/** Validate a named export preset and its serializable settings object. */
+function isExportPreset(preset) {
+  return Boolean(preset && typeof preset.name === 'string' && preset.name.trim()
+    && preset.settings && typeof preset.settings === 'object' && !Array.isArray(preset.settings)
+    && Buffer.byteLength(JSON.stringify(preset.settings), 'utf8') <= 20 * 1024 * 1024
+    && (preset.id === undefined || typeof preset.id === 'string'));
+}
+
 /** Wait for a short duration while the print page settles. */
 function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-/** Convert a user-provided document name into a safe, bounded filename stem. */
-function sanitizeFilename(name) {
-  const safeName = String(name ?? 'document')
-    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
-    .replace(/\s+/g, '_')
-    .replace(/[. ]+$/g, '')
-    .slice(0, 100);
-  return safeName && safeName !== '.' && safeName !== '..' ? safeName : 'document';
 }
 
 /** Write without overwriting an existing export, adding a numeric suffix if needed. */
@@ -420,29 +600,6 @@ function openExternalUrl(value) {
   } catch (_) {
     // Ignore malformed or unsupported URLs from document content.
   }
-}
-
-/** Clamp page margins to supported inch values and apply defaults for invalid input. */
-function normalizePageMargins(value = {}) {
-  const fallback = { top: 1, right: 1, bottom: 1, left: 1 };
-  const result = {};
-  for (const key of Object.keys(fallback)) {
-    const amount = Number(value[key]);
-    result[key] = Number.isFinite(amount) ? Math.min(2, Math.max(0.25, amount)) : fallback[key];
-  }
-  return result;
-}
-
-/** Sanitize brand theme values before using them in generated document markup. */
-function normalizeTheme(theme = {}) {
-  const color = /^#[\da-f]{6}$/i.test(String(theme.accentColor || '')) ? theme.accentColor : '#8a7136';
-  const logo = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base64,/i.test(String(theme.logoData || '')) ? theme.logoData : '';
-  return { name: String(theme.name || 'My Brand').slice(0, 80), brandName: String(theme.brandName || '').slice(0, 120), accentColor: color, logoData: logo };
-}
-
-/** Escape text before inserting it into generated HTML. */
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
 
 /** Build a Chromium print header or footer, optionally including its page number. */

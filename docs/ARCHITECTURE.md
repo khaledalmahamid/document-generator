@@ -15,6 +15,7 @@ Document Studio is an Electron app with a renderer process for the interface and
 | Module | Responsibility |
 | --- | --- |
 | `main.js` | Window setup, app menus, project/theme/asset dialogs, IPC validation, PDF and DOCX export |
+| `main-utils.js` | Pure filename, margin, theme, and HTML escaping helpers shared with tests |
 | `preload.js` | Narrow renderer API for parsing, menus, assets, projects, themes, and exports |
 | `content-parser.js` | Detects HTML and renders Markdown or supplied HTML |
 | `vendor-cr-data.js` | Parses Vendor CR frontmatter and renders preview HTML |
@@ -22,6 +23,7 @@ Document Studio is an Electron app with a renderer process for the interface and
 | `renderer/js/app.js` | Application wiring, project settings, dialogs, and editor actions |
 | `renderer/js/editor.js` | Textarea state, counts, and change events |
 | `renderer/js/find-replace.js` | Match navigation, highlighting, scrolling, and replacement |
+| `renderer/js/search-utils.js` | Pure Unicode-aware matching and replacement helpers |
 | `renderer/js/fonts.js` | Font presets, language direction, and local font data |
 | `renderer/js/preview.js` | Live preview rendering and reusable brand header |
 | `renderer/js/exporter.js` | Export settings, IPC request, busy state, and notifications |
@@ -34,7 +36,10 @@ Document Studio is an Electron app with a renderer process for the interface and
 - Renderer requests must go through the methods in `preload.js`; do not expose `ipcRenderer` directly.
 - Main-process IPC handlers should validate the sender frame and validate payload types before reading or writing files.
 - Project files use the `.dstudio` extension and JSON format. Image and font assets are stored as data URLs in the project.
+- Autosave drafts, recent project paths, custom templates, and export presets live in the user's Electron `userData` directory and are written with owner-only permissions.
+- Batch import accepts at most 25 text/HTML files, with a 5 MB per-file limit.
 - Export filenames are sanitized and created exclusively, with a numbered suffix when a file already exists.
+- PDF uses Chromium's print renderer; DOCX uses `html-to-docx`, whose supported CSS subset is narrower. The UI warns when styled HTML is exported to DOCX.
 
 ## Updating the app
 
@@ -48,7 +53,17 @@ Check JavaScript syntax and whitespace before building:
 for file in main.js preload.js content-parser.js vendor-cr-data.js vendor-cr-filler.js renderer/js/*.js; do
   node --check "$file" || exit 1
 done
+npm run check
+npm test
 git diff --check
 ```
 
-Build an unpacked app with `npm run build:dir` and review the installed interface before publishing a release.
+Build an unpacked app with `npm run build:dir` and review the installed interface before publishing a release. GitHub Actions runs these checks for the default branch, while tags beginning with `v` produce DMGs and a GitHub Release.
+
+## Signing and notarization
+
+The release workflow reads credentials only from GitHub Actions secrets. Configure `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, and either the Apple API key secrets (`APPLE_API_KEY_P8_BASE64`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`) or Apple ID secrets (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). `APPLE_API_KEY_P8_BASE64` is the base64-encoded contents of the `.p8` file. The project does not contain signing certificates or credentials. Without them, GitHub Actions builds unsigned DMGs and skips release signature verification.
+
+## License scope
+
+The MIT license applies to the application source and project-authored assets. `templates/vendor-cr.docx` is excluded; the repository grants no reuse rights for that included form.

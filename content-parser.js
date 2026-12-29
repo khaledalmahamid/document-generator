@@ -52,4 +52,4 @@ function parseContent(text, templateId) {
   return marked.parse(input);
 }
 
-module.exports = { getContentType, parseContent };
+module.exports = { isHTML, extractHTMLBody, getContentType, parseContent };

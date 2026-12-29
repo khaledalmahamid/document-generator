@@ -1,39 +1,23 @@
-# Document Studio feature checklist
+# Public release and feature checklist
 
-## Project files
+## Product features
 
-- [x] Save the current document and settings in a `.dstudio` project file.
-- [x] Open a saved project and restore its content, template, font, and export settings.
+- [x] Local autosave, crash recovery, and a clear New Document action
+- [x] Recent projects list with missing-file handling
+- [x] User-saved reusable document templates
+- [x] Saved export presets for output format, page setup, font, and brand theme
+- [x] Batch export of multiple local Markdown, HTML, and text files
+- [x] Clear feedback about HTML/CSS features that do not map to DOCX
+- [x] Keyboard and screen-reader improvements for the new controls
 
-## Page setup
+## Quality and public distribution
 
-- [x] Choose narrow, normal, or wide page margins.
-- [x] Add header and footer text and optional page numbers to PDF and DOCX exports.
-- [x] Insert a page break at the editor cursor.
-
-## Reusable brand theme
-
-- [x] Set one saved theme with a theme name, company name, accent color, and optional logo.
-- [x] Reuse the theme in Markdown preview and PDF/DOCX exports.
-
-## Find and replace
-
-- [x] Toggle case-sensitive matching.
-- [x] Toggle whole-word matching, including Arabic text.
-- [x] Show the number of replacements after Replace All.
-
-## Images and fonts
-
-- [x] Insert a local image as an embedded document asset.
-- [x] Load a local font and include it in preview and PDF export.
-- [x] Preserve embedded images and the local font when saving a project.
-
-## UI verification
-
-- [x] Review each feature in the installed app and mark the checklist complete.
-
-## Documentation
-
-- [x] Document features, shortcuts, setup, project files, fonts, and install/build steps in the README.
-- [x] Document the source modules and Electron IPC boundary.
-- [x] Add purpose comments above reusable classes, methods, and helper functions.
+- [x] Unit tests for parsing, search, project utilities, and export settings
+- [x] GitHub Actions checks on pushes and pull requests
+- [x] Release workflow builds and attaches macOS DMG files
+- [x] MIT license added with the Vendor CR template's separate rights stated
+- [x] README and architecture docs cover the completed workflows
+- [x] Installed UI checked for template save/load/delete, preset save/apply/delete, New Document, and styled HTML DOCX warning
+- [x] Signing and notarization path documented and ready for Apple credentials
+- [ ] Developer ID signing and Apple notarization verified (requires Apple credentials in GitHub Actions)
+- [ ] Release tag pushed and repository clean

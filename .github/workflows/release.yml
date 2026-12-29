@@ -1,0 +1,47 @@
+name: macOS release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Build signed and notarized DMGs when credentials are configured
+        run: npm run build
+        env:
+          CSC_LINK: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Verify notarized output when credentials are configured
+        if: ${{ env.HAS_SIGNING_CREDENTIALS == 'true' }}
+        env:
+          HAS_SIGNING_CREDENTIALS: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && (secrets.APPLE_API_KEY_P8_BASE64 != '' || secrets.APPLE_ID != '') }}
+        run: |
+          for app in "dist/mac-arm64/Document Studio.app" "dist/mac/Document Studio.app"; do
+            if [ -d "$app" ]; then
+              codesign --verify --deep --strict "$app"
+              xcrun stapler validate "$app"
+            fi
+          done
+      - name: Publish DMGs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.dmg --generate-notes

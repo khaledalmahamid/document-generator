@@ -13,9 +13,9 @@ class Exporter {
   }
 
   /** Read current values from the controls bar. */
-  getSettings(markdownText) {
+  getSettings(markdownText, overrides = {}) {
     return {
-      filename   : (document.getElementById('filename').value.trim() || 'document'),
+      filename   : (overrides.filename || document.getElementById('filename').value.trim() || 'document'),
       format     : document.querySelector('input[name="format"]:checked').value,
       pageSize   : document.querySelector('input[name="pagesize"]:checked').value,
       pageMargins: readPageMargins(),
@@ -31,19 +31,20 @@ class Exporter {
    * Run an export with the given markdown content.
    * Parses markdown → HTML, then calls the appropriate IPC handler.
    */
-  async run(markdownText) {
+  async run(markdownText, { filename, quiet = false, templateId: templateOverride } = {}) {
     if (!markdownText.trim()) {
-      showToast('Please add some content before generating.', 'error');
-      return;
+      if (!quiet) showToast('Please add some content before generating.', 'error');
+      return { success: false, error: 'Document is empty.' };
     }
 
     if (!window.api?.parseContent) {
-      showToast('App failed to initialize. Quit and run npm start again.', 'error');
-      return;
+      if (!quiet) showToast('App failed to initialize. Quit and run npm start again.', 'error');
+      return { success: false, error: 'App failed to initialize.' };
     }
 
-    const templateId = this.getTemplateId();
-    const { filename, format, pageSize, typography, pageMargins, headerText, footerText, pageNumbers, theme } = this.getSettings(markdownText);
+    const templateId = templateOverride || this.getTemplateId();
+    const settings = this.getSettings(markdownText, { filename });
+    const { filename: outputName, format, pageSize, typography, pageMargins, headerText, footerText, pageNumbers, theme } = settings;
     let html;
     let contentType;
     try {
@@ -52,15 +53,20 @@ class Exporter {
         window.api.getContentType(markdownText),
       ]);
     } catch (err) {
-      showToast(`Could not parse content: ${err.message}`, 'error');
-      return;
+      if (!quiet) showToast(`Could not parse content: ${err.message}`, 'error');
+      return { success: false, error: err.message };
+    }
+
+    const hasHtmlStyles = contentType === 'html' && /<style\b|\sstyle\s*=|<link\b[^>]*stylesheet/i.test(markdownText);
+    if (format === 'docx' && hasHtmlStyles && !quiet) {
+      showToast('DOCX supports a limited CSS subset. Check the exported document.', 'error');
     }
 
     this._setLoading(true);
 
     try {
       const payload = {
-        html, contentType, filename, pageSize, typography, templateId, rawText: markdownText,
+        html, contentType, filename: outputName, pageSize, typography, templateId, rawText: markdownText,
         pageMargins, headerText, footerText, pageNumbers, theme,
       };
       const result = format === 'pdf'
@@ -68,12 +74,15 @@ class Exporter {
         : await window.api.exportDOCX(payload);
 
       if (result.success) {
-        showToast(`${format.toUpperCase()} saved to Downloads.`);
+        if (!quiet) showToast(`${format.toUpperCase()} saved to Downloads.`);
+        return result;
       } else {
-        showToast(`Export failed: ${result.error}`, 'error');
+        if (!quiet) showToast(`Export failed: ${result.error}`, 'error');
+        return result;
       }
     } catch (err) {
-      showToast(`Unexpected error: ${err.message}`, 'error');
+      if (!quiet) showToast(`Unexpected error: ${err.message}`, 'error');
+      return { success: false, error: err.message };
     } finally {
       this._setLoading(false);
     }

@@ -14,8 +14,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   const $filename = document.getElementById('filename');
   const $pageDialog = document.getElementById('page-settings-dialog');
   const $themeDialog = document.getElementById('theme-dialog');
+  const $recentDialog = document.getElementById('recent-projects-dialog');
+  const $templatesDialog = document.getElementById('templates-dialog');
+  const $presetsDialog = document.getElementById('presets-dialog');
   let currentProjectPath = '';
   let currentTheme = { name: 'My Brand', brandName: '', accentColor: '#8a7136', logoData: '' };
+  let customTemplates = [];
+  let exportPresets = [];
+  let autosaveTimer = null;
+  let htmlWarningTimer = null;
+  let isHydrating = true;
+  let contentTypeRequest = 0;
 
   /** Apply font and brand settings before refreshing the document preview. */
   function refreshPreview(text) {
@@ -39,6 +48,48 @@ document.addEventListener('DOMContentLoaded', async () => {
       localFont: fonts.localFont,
       theme: currentTheme,
     };
+  }
+
+  /** Create a serializable project snapshot for autosave or a project file. */
+  function createProjectSnapshot() {
+    return {
+      format: 'document-studio',
+      version: 1,
+      savedAt: new Date().toISOString(),
+      filename: $filename.value.trim() || 'document',
+      content: editor.getValue(),
+      settings: readSettings(),
+      projectPath: currentProjectPath,
+    };
+  }
+
+  /** Debounce private autosave writes and report their status accessibly. */
+  function queueAutosave() {
+    if (isHydrating) return;
+    clearTimeout(autosaveTimer);
+    const status = document.getElementById('autosave-status');
+    status.textContent = 'Saving draft…';
+    autosaveTimer = setTimeout(async () => {
+      const result = await window.api.saveDraft(createProjectSnapshot());
+      status.textContent = result?.success ? `Saved locally · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Autosave unavailable';
+    }, 700);
+  }
+
+  /** Refresh the warning when HTML is selected for DOCX conversion. */
+  async function refreshHtmlWarning() {
+    const requestId = ++contentTypeRequest;
+    const isDocx = document.querySelector('input[name="format"]:checked').value === 'docx';
+    const text = editor.getValue();
+    const type = await window.api.getContentType(text);
+    if (requestId !== contentTypeRequest) return;
+    const hasStyles = /<style\b|\sstyle\s*=|<link\b[^>]*stylesheet|@import\b/i.test(text);
+    document.getElementById('html-docx-warning').hidden = !(isDocx && type === 'html' && hasStyles);
+  }
+
+  /** Debounce content-mode checks while the user is typing. */
+  function scheduleHtmlWarning() {
+    clearTimeout(htmlWarningTimer);
+    htmlWarningTimer = setTimeout(refreshHtmlWarning, 100);
   }
 
   /** Restore saved export and brand settings into their corresponding controls. */
@@ -66,17 +117,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   /** Save editor content and current settings to a .dstudio project file. */
   async function saveProject() {
-    const project = {
-      format: 'document-studio',
-      version: 1,
-      savedAt: new Date().toISOString(),
-      filename: $filename.value.trim() || 'document',
-      content: editor.getValue(),
-      settings: readSettings(),
-    };
+    const project = createProjectSnapshot();
     const result = await window.api.saveProject({ path: currentProjectPath, project });
     if (result?.success) {
       currentProjectPath = result.path;
+      queueAutosave();
       showToast('Project saved.');
     } else if (!result?.canceled) showToast(`Could not save project: ${result?.error || 'Unknown error'}`, 'error');
   }
@@ -84,8 +129,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   /** Open a .dstudio project and restore its editor text and saved settings. */
   async function openProject() {
     const result = await window.api.openProject();
-    if (result?.canceled) return;
-    if (result?.error) {
+    await openProjectResult(result);
+  }
+
+  /** Start a new document after clearing the recoverable local draft. */
+  async function newDocument() {
+    if (editor.getValue().trim() && !window.confirm('Start a new document? The current autosaved draft will be cleared.')) return;
+    clearTimeout(autosaveTimer);
+    await window.api.clearDraft();
+    currentProjectPath = '';
+    loadTemplate($template.value);
+    refreshPreview(editor.getValue());
+    document.getElementById('autosave-status').textContent = 'New draft';
+  }
+
+  /** Open a selected recent project and restore the editor and project settings. */
+  async function openProjectResult(result) {
+    if (!result || result.canceled) return;
+    if (result.error) {
       showToast(`Could not open project: ${result.error}`, 'error');
       return;
     }
@@ -94,7 +155,148 @@ document.addEventListener('DOMContentLoaded', async () => {
     applySettings(result.project.settings);
     editor.setValue(result.project.content);
     refreshPreview(editor.getValue());
+    $recentDialog.close();
+    queueAutosave();
     showToast('Project opened.');
+  }
+
+  /** Populate and show recent project buttons from the main process. */
+  async function showRecentProjects() {
+    const list = document.getElementById('recent-project-list');
+    const projects = await window.api.listRecentProjects();
+    list.replaceChildren();
+    if (!projects.length) {
+      const empty = document.createElement('p');
+      empty.className = 'saved-item-empty';
+      empty.textContent = 'No recent projects yet.';
+      list.appendChild(empty);
+    }
+    for (const project of projects) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'saved-item';
+      button.textContent = project.name;
+      const pathLabel = document.createElement('small');
+      pathLabel.textContent = project.path;
+      button.appendChild(pathLabel);
+      button.addEventListener('click', () => window.api.openRecentProject(project.path).then(openProjectResult));
+      list.appendChild(button);
+    }
+    $recentDialog.showModal();
+  }
+
+  /** Rebuild the custom-template list and renderer select from local storage. */
+  async function refreshCustomTemplates(selectedId = '') {
+    customTemplates = await window.api.listCustomTemplates();
+    const select = document.getElementById('custom-template-list');
+    select.replaceChildren(new Option('Choose a saved template…', ''));
+    for (const template of customTemplates) select.add(new Option(template.name, template.id));
+    let group = $template.querySelector('optgroup[data-custom-templates]');
+    if (!group) {
+      group = document.createElement('optgroup');
+      group.label = 'My templates';
+      group.dataset.customTemplates = 'true';
+      $template.appendChild(group);
+    }
+    group.replaceChildren(...customTemplates.map(template => new Option(template.name, `custom:${template.id}`)));
+    if (selectedId) select.value = selectedId;
+  }
+
+  /** Save current editor contents as a named local reusable template. */
+  async function saveCustomTemplate() {
+    const id = document.getElementById('custom-template-list').value || undefined;
+    const name = document.getElementById('custom-template-name').value.trim();
+    if (!name) {
+      showToast('Enter a name for this template.', 'error');
+      return;
+    }
+    const result = await window.api.saveCustomTemplate({ id, name, content: editor.getValue() });
+    if (!result?.success) {
+      showToast(result?.error || 'Could not save the template.', 'error');
+      return;
+    }
+    await refreshCustomTemplates(result.template.id);
+    $template.value = `custom:${result.template.id}`;
+    showToast('Template saved on this Mac.');
+    queueAutosave();
+  }
+
+  /** Load the selected user template into the editor and preview. */
+  function loadCustomTemplate() {
+    const template = customTemplates.find(item => item.id === document.getElementById('custom-template-list').value);
+    if (!template) return;
+    $template.value = `custom:${template.id}`;
+    editor.setValue(template.content);
+    $filename.value = sanitizeUiFilename(template.name);
+    refreshPreview(editor.getValue());
+    $templatesDialog.close();
+    queueAutosave();
+  }
+
+  /** Delete the selected user template and return selection to the built-in one. */
+  async function deleteCustomTemplate() {
+    const id = document.getElementById('custom-template-list').value;
+    if (!id) return;
+    const result = await window.api.deleteCustomTemplate(id);
+    if (result?.success) {
+      await refreshCustomTemplates();
+      $template.value = 'technical';
+      showToast('Template deleted.');
+    }
+  }
+
+  /** Load the user's saved export presets into the preset dialog. */
+  async function refreshExportPresets(selectedId = '') {
+    exportPresets = await window.api.listExportPresets();
+    const select = document.getElementById('export-preset-list');
+    select.replaceChildren(new Option('Choose a saved preset…', ''));
+    for (const preset of exportPresets) select.add(new Option(preset.name, preset.id));
+    if (selectedId) select.value = selectedId;
+  }
+
+  /** Save current format, page, font, and brand settings as a local preset. */
+  async function saveExportPreset() {
+    const id = document.getElementById('export-preset-list').value || undefined;
+    const name = document.getElementById('export-preset-name').value.trim();
+    if (!name) {
+      showToast('Enter a name for this preset.', 'error');
+      return;
+    }
+    const result = await window.api.saveExportPreset({ id, name, settings: readSettings() });
+    if (!result?.success) {
+      showToast(result?.error || 'Could not save the preset.', 'error');
+      return;
+    }
+    await refreshExportPresets(result.preset.id);
+    showToast('Export preset saved.');
+  }
+
+  /** Apply the chosen export settings without changing document text. */
+  function applyExportPreset() {
+    const preset = exportPresets.find(item => item.id === document.getElementById('export-preset-list').value);
+    if (!preset) return;
+    applySettings(preset.settings);
+    $presetsDialog.close();
+    refreshPreview(editor.getValue());
+    scheduleHtmlWarning();
+    queueAutosave();
+    showToast(`Applied preset: ${preset.name}`);
+  }
+
+  /** Remove the currently selected export preset from local storage. */
+  async function deleteExportPreset() {
+    const id = document.getElementById('export-preset-list').value;
+    if (!id) return;
+    const result = await window.api.deleteExportPreset(id);
+    if (result?.success) {
+      await refreshExportPresets();
+      showToast('Export preset deleted.');
+    }
+  }
+
+  /** Convert a template label into a readable default output name. */
+  function sanitizeUiFilename(value) {
+    return value.trim().replace(/[<>:"/\\|?*]/g, '_').replace(/\s+/g, '_').slice(0, 100) || 'document';
   }
 
   /** Populate the reusable theme dialog from the current saved theme state. */
@@ -144,6 +346,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   editor.on('change', (text) => {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => refreshPreview(text), 80);
+    queueAutosave();
+    scheduleHtmlWarning();
   });
 
   fonts.on('change', () => refreshPreview(editor.getValue()));
@@ -152,7 +356,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   /** Replace the editor content with a named built-in template. */
   function loadTemplate(name) {
-    const content = TEMPLATES[name];
+    const customId = name.startsWith('custom:') ? name.slice('custom:'.length) : '';
+    const content = customId
+      ? customTemplates.find(template => template.id === customId)?.content
+      : TEMPLATES[name];
     if (content) editor.setValue(content);
     if (name === 'vendor-cr') {
       $filename.value = 'vendor-cr';
@@ -160,6 +367,78 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   $template.addEventListener('change', (e) => loadTemplate(e.target.value));
+
+  document.querySelectorAll('#controls input, #controls select, #page-settings-dialog input, #page-settings-dialog select').forEach((control) => {
+    control.addEventListener('change', queueAutosave);
+    control.addEventListener('input', queueAutosave);
+  });
+  document.querySelectorAll('input[name="format"]').forEach((radio) => radio.addEventListener('change', refreshHtmlWarning));
+
+  document.getElementById('new-document-btn').addEventListener('click', newDocument);
+  document.getElementById('recent-projects-btn').addEventListener('click', showRecentProjects);
+  document.getElementById('custom-templates-btn').addEventListener('click', async () => {
+    const selectedId = $template.value.startsWith('custom:') ? $template.value.slice('custom:'.length) : '';
+    await refreshCustomTemplates(selectedId);
+    const selected = customTemplates.find(item => item.id === selectedId);
+    document.getElementById('custom-template-name').value = selected?.name || '';
+    $templatesDialog.showModal();
+  });
+  document.getElementById('custom-template-list').addEventListener('change', (event) => {
+    const selected = customTemplates.find(item => item.id === event.target.value);
+    document.getElementById('custom-template-name').value = selected?.name || '';
+  });
+  document.getElementById('save-custom-template-btn').addEventListener('click', saveCustomTemplate);
+  document.getElementById('load-custom-template-btn').addEventListener('click', loadCustomTemplate);
+  document.getElementById('delete-custom-template-btn').addEventListener('click', deleteCustomTemplate);
+
+  document.getElementById('export-presets-btn').addEventListener('click', async () => {
+    await refreshExportPresets();
+    document.getElementById('export-preset-name').value = '';
+    $presetsDialog.showModal();
+  });
+  document.getElementById('export-preset-list').addEventListener('change', (event) => {
+    const selected = exportPresets.find(item => item.id === event.target.value);
+    document.getElementById('export-preset-name').value = selected?.name || '';
+  });
+  document.getElementById('save-export-preset-btn').addEventListener('click', saveExportPreset);
+  document.getElementById('apply-export-preset-btn').addEventListener('click', applyExportPreset);
+  document.getElementById('delete-export-preset-btn').addEventListener('click', deleteExportPreset);
+
+  document.getElementById('batch-export-btn').addEventListener('click', async () => {
+    const button = document.getElementById('batch-export-btn');
+    button.disabled = true;
+    button.textContent = 'Exporting…';
+    try {
+      const selection = await window.api.chooseBatchFiles();
+      if (selection?.canceled) return;
+      if (selection?.error) {
+        showToast(selection.error, 'error');
+        return;
+      }
+      let completed = 0;
+      let failed = 0;
+      let styledHtmlCount = 0;
+      const docxSelected = document.querySelector('input[name="format"]:checked').value === 'docx';
+      for (const file of selection.files) {
+        const isVendorCr = /^---\r?\ntemplate:\s*vendor-cr\b/m.test(file.content);
+        if (docxSelected && /<style\b|\sstyle\s*=|<link\b[^>]*stylesheet|@import\b/i.test(file.content)) styledHtmlCount += 1;
+        const result = await exporter.run(file.content, {
+          filename: sanitizeUiFilename(file.filename),
+          quiet: true,
+          templateId: isVendorCr ? 'vendor-cr' : 'generic',
+        });
+        if (result?.success) completed += 1;
+        else failed += 1;
+      }
+      if (selection.files.length) {
+        const resultText = failed ? `Batch finished: ${completed} exported, ${failed} failed.` : `Batch finished: ${completed} documents exported.`;
+        showToast(styledHtmlCount ? `${resultText} Review CSS in ${styledHtmlCount} DOCX file(s).` : resultText, failed || styledHtmlCount ? 'error' : 'success');
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Batch export';
+    }
+  });
 
   document.getElementById('open-project-btn').addEventListener('click', openProject);
   document.getElementById('save-project-btn').addEventListener('click', saveProject);
@@ -172,6 +451,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (asset) {
       fonts.setLocalFont(asset);
       showToast(`Using local font: ${asset.name}`);
+      queueAutosave();
     }
   });
 
@@ -212,11 +492,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshPreview(editor.getValue());
     if (result.success) showToast('Brand theme saved for reuse.');
     else showToast(`Could not save theme: ${result.error || 'Unknown error'}`, 'error');
+    queueAutosave();
   });
 
   window.api.onMenuAction((action) => {
     if (action === 'open') openProject();
     if (action === 'save') saveProject();
+    if (action === 'new') newDocument();
   });
 
   // ── Generate button ───────────────────────────────────────────
@@ -231,12 +513,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── Boot ──────────────────────────────────────────────────────
 
-  loadTemplate($template.value);
+  await refreshCustomTemplates();
+  await refreshExportPresets();
   currentTheme = { ...currentTheme, ...(await window.api.loadTheme() || {}) };
   window.documentStudioTheme = currentTheme;
   fillThemeDialog();
   preview.setTheme(currentTheme);
+
+  const draft = await window.api.loadDraft();
+  if (draft?.project?.content) {
+    currentProjectPath = draft.project.projectPath || '';
+    $filename.value = draft.project.filename || 'document';
+    applySettings(draft.project.settings);
+    editor.setValue(draft.project.content);
+    document.getElementById('autosave-status').textContent = `Recovered draft · ${new Date(draft.savedAt).toLocaleString()}`;
+  } else {
+    loadTemplate($template.value);
+    document.getElementById('autosave-status').textContent = 'Drafts save locally as you work';
+  }
+  isHydrating = false;
   refreshPreview(editor.getValue());
+  refreshHtmlWarning();
 });
 
 /**

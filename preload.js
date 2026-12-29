@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('api', {
 
   /** Subscribe renderer code to allow-listed native menu actions. */
   onMenuAction(callback) {
-    const actions = ['menu-find', 'menu-replace', 'menu-find-next', 'menu-find-prev', 'menu-open', 'menu-save'];
+    const actions = ['menu-find', 'menu-replace', 'menu-find-next', 'menu-find-prev', 'menu-open', 'menu-save', 'menu-new'];
     const map = {
       'menu-find': 'find',
       'menu-replace': 'replace',
@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
       'menu-find-prev': 'find-prev',
       'menu-open': 'open',
       'menu-save': 'save',
+      'menu-new': 'new',
     };
     actions.forEach((channel) => {
       ipcRenderer.on(channel, () => callback(map[channel]));
@@ -50,6 +51,60 @@ contextBridge.exposeInMainWorld('api', {
   /** Save a Document Studio project through the main-process file handler. */
   saveProject(data) {
     return ipcRenderer.invoke('save-project', data);
+  },
+
+  /** List recent project path and display metadata from the main process. */
+  listRecentProjects() {
+    return ipcRenderer.invoke('list-recent-projects');
+  },
+
+  /** Open a project only when its path is already in the recent-project list. */
+  openRecentProject(filePath) {
+    return ipcRenderer.invoke('open-recent-project', filePath);
+  },
+
+  /** Persist and restore the latest autosave snapshot without a file dialog. */
+  saveDraft(project) {
+    return ipcRenderer.invoke('save-draft', project);
+  },
+
+  loadDraft() {
+    return ipcRenderer.invoke('load-draft');
+  },
+
+  clearDraft() {
+    return ipcRenderer.invoke('clear-draft');
+  },
+
+  /** Read multiple bounded Markdown, HTML, or text files for batch export. */
+  chooseBatchFiles() {
+    return ipcRenderer.invoke('choose-batch-files');
+  },
+
+  /** List local user templates and write or remove one template. */
+  listCustomTemplates() {
+    return ipcRenderer.invoke('list-custom-templates');
+  },
+
+  saveCustomTemplate(template) {
+    return ipcRenderer.invoke('save-custom-template', template);
+  },
+
+  deleteCustomTemplate(id) {
+    return ipcRenderer.invoke('delete-custom-template', id);
+  },
+
+  /** List local export presets and write or remove a preset. */
+  listExportPresets() {
+    return ipcRenderer.invoke('list-export-presets');
+  },
+
+  saveExportPreset(preset) {
+    return ipcRenderer.invoke('save-export-preset', preset);
+  },
+
+  deleteExportPreset(id) {
+    return ipcRenderer.invoke('delete-export-preset', id);
   },
 
   /** Show a file picker and return an embedded image or font data URL. */
