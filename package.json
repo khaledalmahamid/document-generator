@@ -1,13 +1,13 @@
 {
   "name": "document-generator",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Document Studio — create polished PDF and DOCX documents from Markdown and text",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --mac",
-    "build:dir": "electron-builder --mac dir",
-    "build:win": "electron-builder --win nsis --x64",
+    "build": "electron-builder --mac --publish never",
+    "build:dir": "electron-builder --mac dir --publish never",
+    "build:win": "electron-builder --win nsis --x64 --publish never",
     "test": "node --test test/*.test.js",
     "check": "node scripts/check-syntax.js"
   },
