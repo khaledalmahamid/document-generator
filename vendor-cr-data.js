@@ -13,6 +13,7 @@ const VENDOR_CR_FIELDS = [
   'tsmeSignature', 'tsmeDate', 'bojSignature', 'bojDate',
 ];
 
+/** Escape Vendor CR values before placing them in table cells. */
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -21,10 +22,12 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+/** Preserve user-entered line breaks as safe HTML breaks. */
 function formatValue(str) {
   return escapeHtml(str).replace(/\n/g, '<br>');
 }
 
+/** Parse the simple indented key/value frontmatter used by Vendor CR projects. */
 function parseFrontmatter(text) {
   const match = (text || '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) return null;
@@ -34,6 +37,7 @@ function parseFrontmatter(text) {
   let key = null;
   let buffer = [];
 
+  /** Store the current key's accumulated (possibly multiline) value. */
   function flush() {
     if (!key) return;
     data[key] = buffer.join('\n').trim();
@@ -57,11 +61,13 @@ function parseFrontmatter(text) {
   return data;
 }
 
+/** Identify content explicitly marked for the Vendor CR form. */
 function isVendorCrContent(text) {
   const data = parseFrontmatter(text);
   return data?.template === 'vendor-cr';
 }
 
+/** Return every supported Vendor CR field with a string value or empty fallback. */
 function mergeVendorCrData(raw) {
   const parsed = parseFrontmatter(raw) || {};
   const data = {};
@@ -71,6 +77,7 @@ function mergeVendorCrData(raw) {
   return data;
 }
 
+/** Render parsed Vendor CR fields as the preview table layout. */
 function renderVendorCrHtml(raw) {
   const d = mergeVendorCrData(raw);
 
@@ -128,6 +135,7 @@ function renderVendorCrHtml(raw) {
 </div>`;
 }
 
+/** Create the editable Vendor CR starter document for the supplied date. */
 function defaultVendorCrMarkdown(today) {
   return `---
 template: vendor-cr

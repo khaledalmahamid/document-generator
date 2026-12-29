@@ -1,7 +1,7 @@
 {
-  "name": "raven-pdf",
+  "name": "document-generator",
   "version": "1.0.0",
-  "description": "Raven PDF — professional local desktop app for generating PDF and DOCX documents from Markdown",
+  "description": "Document Studio — create polished PDF and DOCX documents from Markdown and text",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -19,12 +19,13 @@
     "electron-builder": "^26.15.2"
   },
   "build": {
-    "appId": "com.local.raven-pdf",
-    "productName": "Raven PDF",
+    "appId": "com.local.documentstudio",
+    "productName": "Document Studio",
     "directories": {
       "output": "dist"
     },
     "mac": {
+      "icon": "build/icon.icns",
       "target": [
         {
           "target": "dmg",

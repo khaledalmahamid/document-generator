@@ -6,6 +6,7 @@ const { mergeVendorCrData } = require('./vendor-cr-data');
 
 const TEMPLATE_PATH = path.join(__dirname, 'templates', 'vendor-cr.docx');
 
+/** Fill the packaged Vendor CR DOCX template from the editor frontmatter. */
 function fillVendorCrDocx(rawText) {
   if (!fs.existsSync(TEMPLATE_PATH)) {
     throw new Error('Vendor CR template file not found.');

@@ -2,6 +2,7 @@
  * Editor — manages the markdown textarea, word/char counts, and change events.
  */
 class Editor {
+  /** Connect textarea input, counters, format label, and change listeners. */
   constructor() {
     this.$el    = document.getElementById('editor');
     this.$words = document.getElementById('word-count');
@@ -15,10 +16,12 @@ class Editor {
     });
   }
 
+  /** Return the current editor text. */
   getValue() {
     return this.$el.value;
   }
 
+  /** Replace editor text, update counts, and notify change listeners. */
   setValue(text) {
     this.$el.value = text;
     this._updateCounts();
@@ -31,10 +34,12 @@ class Editor {
     this._handlers[event].push(fn);
   }
 
+  /** Notify a snapshot of listeners registered for the supplied editor event. */
   _emit(event, data) {
     (this._handlers[event] || []).forEach(fn => fn(data));
   }
 
+  /** Refresh word/character totals and asynchronously detect the content mode. */
   _updateCounts() {
     const text  = this.$el.value;
     const words = text.trim() ? text.trim().split(/\s+/).length : 0;

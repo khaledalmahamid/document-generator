@@ -314,6 +314,7 @@ Summarize the overall audit conclusion, residual risk posture, and required foll
   };
 })();
 
+/** Generate the Vendor CR starter frontmatter with today's date. */
 function defaultVendorCrMarkdown(today) {
   return `---
 template: vendor-cr

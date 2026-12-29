@@ -1,178 +1,112 @@
-# Raven PDF
+# Document Studio
 
-A professional local desktop application for generating **PDF** and **DOCX** documents from Markdown or plain text. Built with Electron — runs entirely on your machine, no internet required.
-
----
+Document Studio is a macOS desktop app for creating PDF and DOCX documents from Markdown, HTML, or plain text. Documents are rendered and exported locally. Exported files are written to `~/Downloads` and opened after export.
 
 ## Features
 
-| Feature | Details |
-|---------|---------|
-| **Live Preview** | Split-screen editor with real-time rendered Markdown |
-| **PDF Export** | Browser-quality rendering via Electron `printToPDF` |
-| **DOCX Export** | Preserves headings, lists, tables, and code blocks |
-| **4 Templates** | Generic Report, Technical Report, Meeting Notes, Audit Report |
-| **Page Sizes** | A4 and US Letter |
-| **Resizable Panels** | Drag the centre divider to adjust editor/preview width |
-| **Offline** | No internet connection required; no data leaves your machine |
+- Live editor and preview with a draggable divider
+- PDF and DOCX export, with A4 and US Letter page sizes
+- Five starting templates: Generic Report, Technical Report, Meeting Notes, Audit Report, and Vendor CR (BOJ)
+- Markdown formatting and HTML rendering, including document-provided styles
+- Narrow, normal, and wide page margins; optional headers, footers, page numbers, and inserted page breaks
+- Reusable brand theme with company name, accent color, and optional logo
+- Find and replace with next/previous navigation, case sensitivity, whole-word matching, and replacement counts
+- Local image insertion and local font selection
+- Save and reopen `.dstudio` project files with document content, settings, and embedded local assets
+- Automatic Arabic and Latin font selection, with manual font presets
+- Existing export files are kept; a numeric suffix is added when a filename already exists
 
----
+## Requirements
 
-## Quick Start
+- macOS 12 or later
+- Node.js 18 or later
+- npm 9 or later
 
-### Prerequisites
+## Run from source
 
-- [Node.js](https://nodejs.org/) v18 or later
-- npm v9 or later
-
-### Install & Run
-
-```bash
-cd raven-pdf
+```sh
 npm install
 npm start
 ```
 
-The app will open immediately. No configuration needed.
+## Build for macOS
 
----
+Build DMG installers for Apple Silicon and Intel:
 
-## Building the macOS App
-
-### Option A — DMG installer (for distribution)
-
-```bash
+```sh
 npm run build
 ```
 
-Output: `dist/Raven PDF-1.0.0.dmg`
+The DMG files are written to `dist/`. To build an unpacked app for the current machine:
 
-Double-click the `.dmg` to install, then drag to `/Applications`.
-
-### Option B — Unpacked app (for testing without install)
-
-```bash
-# Skip code signing for local builds (avoids "Operation not permitted" errors)
-CSC_IDENTITY_AUTO_DISCOVERY=false npm run build:dir
+```sh
+npm run build:dir
 ```
 
-Output: `dist/mac-arm64/Raven PDF.app` (or `mac` for Intel).
+The app bundle is written to `dist/mac-arm64/Document Studio.app` on Apple Silicon or `dist/mac/Document Studio.app` on Intel. For a single architecture, use `npx electron-builder --mac dmg --arm64` or `npx electron-builder --mac dmg --x64`.
 
-Double-click the `.app` to launch immediately without installing.
+Local builds are not signed with a Developer ID certificate. macOS may ask you to approve the first launch in **System Settings → Privacy & Security**.
 
-> **Apple Silicon vs Intel:** electron-builder will build for both `arm64` and `x64` targets as configured in `package.json`. To build for a single arch, run:
-> ```bash
-> npx electron-builder --mac dmg --arm64
-> # or
-> npx electron-builder --mac dmg --x64
-> ```
+## Install an unpacked build
 
-### Install to Applications
+After `npm run build:dir`, copy the bundle for your Mac:
 
-```bash
+```sh
 # Apple Silicon
-cp -R "dist/mac-arm64/Raven PDF.app" /Applications/
+cp -R "dist/mac-arm64/Document Studio.app" /Applications/
 
 # Intel
-cp -R "dist/mac/Raven PDF.app" /Applications/
+cp -R "dist/mac/Document Studio.app" /Applications/
 
-# Open
-open -a "Raven PDF"
+open -a "Document Studio"
 ```
 
-### Code Signing (optional)
+## Use the app
 
-To distribute outside the App Store, set these environment variables before building:
+1. Choose a template or write in the editor. The editor accepts Markdown, HTML, and plain text.
+2. Set the filename, font, output format, and page size.
+3. Use **Page setup** to select margins and optional header/footer/page numbers. Place the cursor in the editor before inserting a page break.
+4. Use **Brand theme** to save one theme for Markdown previews and exports. The theme can include a company name, accent color, and logo.
+5. Use **Insert image** or **Use local font** to add an image or font from your Mac. These assets are embedded in a saved `.dstudio` project.
+6. Review the preview and choose **Generate Document**. The resulting PDF or DOCX is saved to `~/Downloads` and opened automatically.
 
-```bash
-export CSC_LINK="path/to/certificate.p12"
-export CSC_KEY_PASSWORD="your_password"
-npm run build
+The Vendor CR template uses the included Word form for DOCX output. Its PDF output uses the app's preview layout.
+
+### Find and replace
+
+Open **Find** with `⌘F` or **Find and replace** with `⌘R`. Press `Enter` in the search field to select and scroll to the next match; use `Shift+Enter` for the previous match. `⌘G` and `⌘Shift+G` also move between matches. The replace field's `Enter` replaces the current match; `Shift+Enter` replaces all. Case-sensitive and whole-word options are independent.
+
+## Project files and privacy
+
+`.dstudio` files are JSON project files. They contain the document, export settings, and any embedded image or local font data. Keep these files private when they contain sensitive document content or licensed font files. The app does not upload document content to a server.
+
+Local fonts are used by the preview and PDF renderer. DOCX stores the selected font family name; the font itself is not embedded in the Word file, so recipients may need that font installed.
+
+## Project documentation
+
+- [Feature checklist](FEATURES_CHECKLIST.md) records the implemented features and UI verification.
+- [Architecture and contribution notes](docs/ARCHITECTURE.md) describes the app layers, IPC boundary, and source modules.
+
+## Project layout
+
+```text
+main.js                  Electron window, IPC handlers, and exports
+preload.js               Allow-listed renderer-to-main API
+content-parser.js        Markdown, HTML, and plain-text parsing
+vendor-cr-data.js        Vendor CR data parsing and preview HTML
+vendor-cr-filler.js      Vendor CR DOCX form filling
+templates/               Included DOCX template
+renderer/                Application UI and renderer components
+build/                   App icon assets and icon generator
+docs/                    Architecture and contributor documentation
 ```
 
----
+Regenerate the macOS icon after editing `build/icon.svg`:
 
-## Usage
-
-1. **File Name** — Enter the desired output filename (no extension needed).
-2. **Template** — Pick a template or clear the editor and write from scratch.
-3. **Output** — Choose `PDF` or `DOCX`.
-4. **Page Size** — Choose `A4` or `Letter`.
-5. **Write** — Use the left panel; full Markdown is supported.
-6. **Generate** — Click **Generate Document**. The file is saved to your `~/Downloads` folder and opened automatically.
-
----
-
-## Markdown Reference
-
-```markdown
-# H1 Heading
-## H2 Heading
-### H3 Heading
-
-**bold**  *italic*  ~~strikethrough~~
-
-- Unordered list item
-1. Ordered list item
-
-| Column A | Column B |
-|----------|----------|
-| cell     | cell     |
-
-`inline code`
-
-```javascript
-// fenced code block
-const x = 42;
+```sh
+CLANG_MODULE_CACHE_PATH=/tmp/swift-module-cache swift build/create-icon.swift
 ```
-
-> Blockquote
-
----  (horizontal rule)
-```
-
----
-
-## Project Structure
-
-```
-raven-pdf/
-├── main.js              Electron main process — window, PDF/DOCX IPC handlers
-├── preload.js           contextBridge — exposes marked + IPC to renderer
-├── package.json         Dependencies and electron-builder config
-├── README.md
-└── renderer/
-    ├── index.html       UI layout
-    ├── styles/
-    │   └── main.css     Black & white theme
-    └── js/
-        ├── app.js       Bootstrap, event wiring, resizable divider
-        ├── editor.js    Textarea wrapper, word/char count
-        ├── preview.js   Live Markdown → HTML renderer
-        ├── templates.js Four built-in document templates
-        └── exporter.js  Export orchestration, loading state, toast
-```
-
----
 
 ## Dependencies
 
-| Package | Version | Purpose |
-|---------|---------|---------|
-| `marked` | ^9.1 | Markdown → HTML (runs in preload/Node context) |
-| `html-to-docx` | ^1.8 | HTML → DOCX conversion |
-| `electron` | ^28 | Desktop app framework |
-| `electron-builder` | ^24 | macOS build tooling |
-
----
-
-## Troubleshooting
-
-**"App can't be opened because it is from an unidentified developer"**  
-Right-click the `.app` → **Open** → click **Open** in the dialog. This is required the first time for apps without an Apple Developer certificate.
-
-**PDF looks wrong or text is cut off**  
-Ensure your Markdown does not contain raw HTML with fixed pixel widths. The PDF renderer uses A4/Letter page dimensions with 1-inch margins.
-
-**DOCX opens with missing styles in Word**  
-Make sure Microsoft Word is up to date. The generated DOCX uses standard Open XML styles compatible with Word 2016+, LibreOffice, and Google Docs.
+Runtime dependencies are `marked`, `html-to-docx`, `docxtemplater`, and `pizzip`. Build dependencies are Electron and electron-builder. Exact installed versions are recorded in `package-lock.json`.

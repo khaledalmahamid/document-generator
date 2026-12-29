@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Raven PDF</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Document Studio</title>
   <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
@@ -11,7 +12,7 @@
 
     <!-- macOS traffic-light drag region -->
     <div id="titlebar">
-      <span class="app-title">Raven PDF</span>
+      <span class="app-title">Document Studio</span>
     </div>
 
     <!-- ── Controls ──────────────────────────────────────────── -->
@@ -102,28 +103,65 @@
       <!-- Editor panel -->
       <div id="editor-panel" class="panel">
         <div class="panel-header">
-          <span class="panel-title">Editor</span>
-          <span class="panel-meta">Markdown / HTML / Plain Text</span>
+          <div class="panel-heading">
+            <span class="panel-title">Editor</span>
+            <span class="panel-meta">Markdown / HTML / Plain Text</span>
+          </div>
+          <div class="editor-tools" aria-label="Editor tools">
+            <button type="button" id="editor-find-open" class="tool-icon-btn" title="Find (⌘F)" aria-label="Find">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+            </button>
+            <button type="button" id="editor-replace-open" class="tool-icon-btn" title="Find and replace (⌘R)" aria-label="Find and replace">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-3-3"></path><path d="m20 7-3 3"></path><path d="M20 17H5l3 3"></path><path d="m4 17 3-3"></path></svg>
+            </button>
+            <button type="button" id="open-project-btn" class="tool-icon-btn" title="Open project (⌘O)" aria-label="Open project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h7l2 2h9v9.2a1.3 1.3 0 0 1-1.3 1.3H4.3A1.3 1.3 0 0 1 3 18.7z"></path><path d="M3 7.5V5.3A1.3 1.3 0 0 1 4.3 4h5l2 2h4"></path></svg>
+            </button>
+            <button type="button" id="save-project-btn" class="tool-icon-btn" title="Save project (⌘S)" aria-label="Save project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V4a1 1 0 0 1 1-1z"></path><path d="M8 3v6h8V3M8 21v-7h8v7"></path></svg>
+            </button>
+            <button type="button" id="insert-image-btn" class="tool-icon-btn" title="Insert image" aria-label="Insert image">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m4 17 5-5 4 4 3-3 4 4"></path></svg>
+            </button>
+            <button type="button" id="page-settings-btn" class="tool-icon-btn" title="Page setup" aria-label="Page setup">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 16h7"></path></svg>
+            </button>
+            <button type="button" id="theme-settings-btn" class="tool-icon-btn" title="Brand theme" aria-label="Brand theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.6 1.6 0 0 1 1.1-2.7H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"></path><circle cx="7.5" cy="11" r="1"></circle><circle cx="10" cy="7.5" r="1"></circle><circle cx="15" cy="8" r="1"></circle></svg>
+            </button>
+            <button type="button" id="local-font-btn" class="tool-icon-btn" title="Use local font" aria-label="Use local font">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 10 4h4l6 16M6 15h12"></path></svg>
+            </button>
+          </div>
         </div>
 
         <div id="find-replace-bar" class="find-replace-bar" hidden>
           <div class="fr-row">
-            <label class="fr-label" for="fr-find">Find</label>
+            <label class="fr-label sr-only" for="fr-find">Find</label>
             <input type="text" id="fr-find" class="fr-input" placeholder="Search…" spellcheck="false" autocomplete="off">
-            <span id="fr-match-count" class="fr-match-count"></span>
-            <button type="button" id="fr-prev" class="fr-btn" title="Previous (⌘⇧G)">↑</button>
-            <button type="button" id="fr-next" class="fr-btn" title="Next (⌘G)">↓</button>
-            <button type="button" id="fr-close" class="fr-btn fr-btn-close" title="Close (Esc)">×</button>
+            <button type="button" id="fr-case" class="fr-toggle" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button>
+            <button type="button" id="fr-whole" class="fr-toggle" aria-pressed="false" title="Match whole word" aria-label="Match whole word">W</button>
+            <span id="fr-match-count" class="fr-match-count" aria-live="polite"></span>
+            <button type="button" id="fr-prev" class="fr-btn" title="Previous match (⌘⇧G)" aria-label="Previous match">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"></path></svg>
+            </button>
+            <button type="button" id="fr-next" class="fr-btn" title="Next match (⌘G)" aria-label="Next match">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"></path></svg>
+            </button>
+            <button type="button" id="fr-close" class="fr-btn fr-btn-close" title="Close (Esc)" aria-label="Close find and replace">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"></path></svg>
+            </button>
           </div>
           <div id="fr-replace-row" class="fr-row" hidden>
-            <label class="fr-label" for="fr-replace">Replace</label>
+            <label class="fr-label sr-only" for="fr-replace">Replace with</label>
             <input type="text" id="fr-replace" class="fr-input" placeholder="Replace with…" spellcheck="false" autocomplete="off">
-            <button type="button" id="fr-replace-btn" class="fr-action-btn">Replace</button>
-            <button type="button" id="fr-replace-all-btn" class="fr-action-btn">All</button>
+            <button type="button" id="fr-replace-btn" class="fr-action-btn" title="Replace current match">Replace</button>
+            <button type="button" id="fr-replace-all-btn" class="fr-action-btn" title="Replace all matches">All</button>
           </div>
         </div>
 
         <div class="panel-body">
+          <div id="find-highlight" aria-hidden="true"></div>
           <textarea
             id="editor"
             spellcheck="false"
@@ -154,6 +192,38 @@
     </div>
 
   </div>
+
+  <dialog id="page-settings-dialog" class="settings-dialog">
+    <form method="dialog" class="settings-form">
+      <div class="dialog-heading"><h2>Page setup</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <label>Margins
+        <select id="page-margins">
+          <option value="narrow">Narrow · 0.5 in</option>
+          <option value="normal" selected>Normal · 1 in</option>
+          <option value="wide">Wide · 1.25 in</option>
+        </select>
+      </label>
+      <label>Header text<input type="text" id="page-header" placeholder="Optional page header"></label>
+      <label>Footer text<input type="text" id="page-footer" placeholder="Optional page footer"></label>
+      <label class="dialog-check"><input type="checkbox" id="page-numbers"> Add page numbers</label>
+      <div class="dialog-actions">
+        <button type="button" id="insert-page-break-btn" class="secondary-btn">Insert page break at cursor</button>
+        <button value="default" class="primary-btn">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="theme-dialog" class="settings-dialog">
+    <form method="dialog" class="settings-form">
+      <div class="dialog-heading"><h2>Reusable brand theme</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></div>
+      <p class="dialog-hint">One saved theme is reused in Markdown previews and exports.</p>
+      <label>Theme name<input type="text" id="theme-name" value="My Brand"></label>
+      <label>Company name<input type="text" id="brand-name" placeholder="Shown above Markdown documents"></label>
+      <label>Accent color<input type="color" id="brand-color" value="#8a7136"></label>
+      <div class="logo-row"><span id="brand-logo-name">No logo selected</span><button type="button" id="choose-brand-logo" class="secondary-btn">Choose logo</button><button type="button" id="clear-brand-logo" class="secondary-btn">Clear</button></div>
+      <div class="dialog-actions"><button type="button" id="save-theme-btn" class="primary-btn">Save theme</button><button value="default" class="secondary-btn">Done</button></div>
+    </form>
+  </dialog>
 
   <!-- Toast notification -->
   <div id="toast" class="toast" hidden>
