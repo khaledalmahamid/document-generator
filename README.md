@@ -1,6 +1,6 @@
 # Document Studio
 
-Document Studio is a macOS desktop app for creating PDF and DOCX documents from Markdown, HTML, or plain text. Documents are rendered and exported locally. Exported files are written to `~/Downloads` and opened after export.
+Document Studio is a desktop app for macOS and Windows that creates PDF and DOCX documents from Markdown, HTML, or plain text. Documents are rendered and exported locally. Exported files are written to your Downloads folder and opened after export.
 
 ## Features
 
@@ -21,7 +21,7 @@ Document Studio is a macOS desktop app for creating PDF and DOCX documents from 
 
 ## Requirements
 
-- macOS 12 or later
+- macOS 12 or later, or Windows 10/11 (64-bit)
 - Node.js 22.12 or later
 - npm 9 or later
 
@@ -48,9 +48,17 @@ npm run build:dir
 
 The app bundle is written to `dist/mac-arm64/Document Studio.app` on Apple Silicon or `dist/mac/Document Studio.app` on Intel. For a single architecture, use `npx electron-builder --mac dmg --arm64` or `npx electron-builder --mac dmg --x64`.
 
+Build a 64-bit Windows installer on Windows:
+
+```sh
+npm run build:win
+```
+
+The NSIS installer is written to `dist/Document Studio Setup-<version>.exe`. The installer lets users choose the installation folder and creates Start Menu and desktop shortcuts.
+
 Local builds are not signed with a Developer ID certificate. macOS may ask you to approve the first launch in **System Settings → Privacy & Security**.
 
-## Install an unpacked build
+## Install an unpacked macOS build
 
 After `npm run build:dir`, copy the bundle for your Mac:
 
@@ -63,6 +71,8 @@ cp -R "dist/mac/Document Studio.app" /Applications/
 
 open -a "Document Studio"
 ```
+
+On Windows, run the `Document Studio Setup-<version>.exe` installer from `dist/` or the GitHub release, then open Document Studio from the Start Menu.
 
 ## Use the app
 
@@ -105,7 +115,7 @@ npm test
 npm run build:dir
 ```
 
-GitHub Actions runs syntax checks, unit tests, and an unpacked macOS build on pushes and pull requests. Pushing a `v*` tag builds macOS DMGs and creates a GitHub release. To sign and notarize release DMGs, configure GitHub Actions secrets for a Developer ID certificate and Apple notarization credentials. Without those secrets, the release workflow can still build unsigned DMGs; macOS may require manual approval at first launch.
+GitHub Actions runs syntax checks, unit tests, and macOS and Windows packaging checks on pushes and pull requests. Pushing a `v*` tag builds macOS DMGs and a Windows installer, then attaches all three to one GitHub release. To sign and notarize release DMGs, configure GitHub Actions secrets for a Developer ID certificate and Apple notarization credentials. Without those secrets, macOS may require manual approval at first launch. Windows installers are currently unsigned, so Windows SmartScreen may show a first-run warning.
 
 ## Project layout
 
@@ -124,10 +134,11 @@ build/                   App icon assets and icon generator
 docs/                    Architecture and contributor documentation
 ```
 
-Regenerate the macOS icon after editing `build/icon.svg`:
+Regenerate the macOS and Windows icons after editing `build/icon.svg`:
 
 ```sh
 CLANG_MODULE_CACHE_PATH=/tmp/swift-module-cache swift build/create-icon.swift
+CLANG_MODULE_CACHE_PATH=/tmp/swift-module-cache swift build/create-windows-icon.swift
 ```
 
 ## Dependencies

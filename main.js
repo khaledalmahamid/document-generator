@@ -12,13 +12,14 @@ let mainWindow;
 
 /** Create the main application window with a restricted renderer context. */
 function createWindow() {
+  const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 960,
     minHeight: 640,
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 13 },
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    ...(isMac ? { trafficLightPosition: { x: 16, y: 13 } } : {}),
     backgroundColor: '#1a1a1a',
     show: false,
     webPreferences: {

@@ -1,12 +1,13 @@
 {
   "name": "document-generator",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Document Studio — create polished PDF and DOCX documents from Markdown and text",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --mac",
     "build:dir": "electron-builder --mac dir",
+    "build:win": "electron-builder --win nsis --x64",
     "test": "node --test test/*.test.js",
     "check": "node scripts/check-syntax.js"
   },
@@ -40,6 +41,25 @@
       "category": "public.app-category.productivity",
       "darkModeSupport": false,
       "hardenedRuntime": true
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Document Studio Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Document Studio"
     },
     "files": [
       "main.js",

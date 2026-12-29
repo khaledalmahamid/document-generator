@@ -1,6 +1,6 @@
 # Architecture and contribution notes
 
-Document Studio is an Electron app with a renderer process for the interface and a main process for file dialogs, project persistence, and document exports. The renderer has no direct Node.js access.
+Document Studio is an Electron app for macOS and Windows, with a renderer process for the interface and a main process for file dialogs, project persistence, and document exports. The renderer has no direct Node.js access.
 
 ## Data flow
 
@@ -61,6 +61,8 @@ git diff --check
 Build an unpacked app with `npm run build:dir` and review the installed interface before publishing a release. GitHub Actions runs these checks for the default branch, while tags beginning with `v` produce DMGs and a GitHub Release.
 
 ## Signing and notarization
+
+GitHub Actions checks both macOS and Windows packaging. Release tags produce Apple Silicon and Intel DMGs plus a Windows NSIS installer. Both platform icons are generated from `build/icon.svg` using `build/create-icon.swift` and `build/create-windows-icon.swift`.
 
 The release workflow reads credentials only from GitHub Actions secrets. Configure `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, and either the Apple API key secrets (`APPLE_API_KEY_P8_BASE64`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`) or Apple ID secrets (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). `APPLE_API_KEY_P8_BASE64` is the base64-encoded contents of the `.p8` file. The project does not contain signing certificates or credentials. Without them, GitHub Actions builds unsigned DMGs and skips release signature verification.
 

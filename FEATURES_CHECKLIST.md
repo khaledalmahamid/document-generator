@@ -14,7 +14,7 @@
 
 - [x] Unit tests for parsing, search, project utilities, and export settings
 - [x] GitHub Actions checks on pushes and pull requests
-- [x] Release workflow builds and attaches macOS DMG files
+- [x] Release workflow builds and attaches macOS DMGs and a Windows installer
 - [x] MIT license added with the Vendor CR template's separate rights stated
 - [x] README and architecture docs cover the completed workflows
 - [x] Installed UI checked for template save/load/delete, preset save/apply/delete, New Document, and styled HTML DOCX warning
